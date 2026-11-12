@@ -7,3 +7,4 @@ export default async function HomePage() {
   if (!session) redirect("/login");
   redirect("/dashboard");
 }
+

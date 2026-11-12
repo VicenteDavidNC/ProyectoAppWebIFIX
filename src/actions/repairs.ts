@@ -28,3 +28,4 @@ export async function deleteRepairAction(repairId: number) {
   // TODO: eliminar de BD
   revalidatePath("/reparaciones");
 }
+

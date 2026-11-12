@@ -1,6 +1,37 @@
 // ============================================================
 // Prisma Schema — SistemaIFIX
-// Sin pedidos de mayoreo
+// ============================================================
+// RESPONSABLE: [Encargada de BD]
+//
+// INSTRUCCIONES PARA EMPEZAR:
+//   1. Diseña aquí los modelos (tablas) del sistema
+//   2. Cuando tengas un modelo listo, corre:
+//        npx prisma migrate dev --name nombre_de_tu_cambio
+//   3. Puedes ir agregando modelos de a poco, no es necesario
+//      tenerlos todos desde el inicio
+//
+// DOCUMENTACIÓN OFICIAL:
+//   https://www.prisma.io/docs/concepts/components/prisma-schema
+//
+// TIPOS DE DATOS COMUNES:
+//   String, Int, Float, Boolean, DateTime
+//   String?  → campo opcional (nullable)
+//   @id      → llave primaria
+//   @unique  → valor único
+//   @default(autoincrement()) → auto-incremental
+//   @default(now())           → fecha/hora actual al crear
+//   @updatedAt                → se actualiza automático
+//
+// EJEMPLO DE MODELO:
+//
+//   model NombreTabla {
+//     id        Int      @id @default(autoincrement())
+//     campo1    String
+//     campo2    String?
+//     createdAt DateTime @default(now())
+//     updatedAt DateTime @updatedAt
+//   }
+//
 // ============================================================
 
 generator client {
@@ -12,141 +43,8 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ---- Enums ----
+// ============================================================
+// AGREGA TUS MODELOS AQUÍ ABAJO 👇
+// ============================================================
 
-enum Role {
-  ADMIN
-  TECHNICIAN
-  RECEPTIONIST
-}
 
-enum ItemCategory {
-  SPARE_PART
-  ACCESSORY
-  DEVICE
-  OTHER
-}
-
-enum RepairStatus {
-  PENDING
-  IN_PROGRESS
-  WAITING_PARTS
-  READY
-  DELIVERED
-  CANCELLED
-}
-
-// ---- Modelos ----
-
-model Branch {
-  id        Int      @id @default(autoincrement())
-  name      String
-  address   String?
-  phone     String?
-
-  users     User[]
-  inventory InventoryItem[]
-  repairs   Repair[]
-  sales     Sale[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-model User {
-  id       Int     @id @default(autoincrement())
-  email    String  @unique
-  password String
-  name     String?
-  phone    String?
-  role     Role    @default(RECEPTIONIST)
-
-  branches Branch[]
-  repairs  Repair[]
-  sales    Sale[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-model InventoryItem {
-  id          Int          @id @default(autoincrement())
-  name        String
-  sku         String?
-  category    ItemCategory @default(SPARE_PART)
-  description String?
-  price       Float
-  cost        Float
-  stock       Int          @default(0)
-
-  branchId Int
-  branch   Branch @relation(fields: [branchId], references: [id])
-
-  saleItems SaleItem[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-model Repair {
-  id             Int          @id @default(autoincrement())
-  ticketNumber   String       @unique
-  status         RepairStatus @default(PENDING)
-
-  // Datos del cliente
-  customerName   String
-  customerPhone  String?
-  customerEmail  String?
-
-  // Datos del dispositivo
-  deviceBrand    String
-  deviceModel    String
-  devicePassword String?
-  isPoweredOn    Boolean      @default(true)
-  isWet          Boolean      @default(false)
-  hasSim         Boolean      @default(false)
-  hasCase        Boolean      @default(false)
-
-  // Descripción y diagnóstico
-  problemDescription String?
-  diagnosis          String?
-  repairNotes        String?
-
-  // Costos
-  estimatedCost  Float?
-  finalCost      Float?
-
-  // Relaciones
-  branchId   Int
-  branch     Branch @relation(fields: [branchId], references: [id])
-  techId     Int?
-  technician User?  @relation(fields: [techId], references: [id])
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-model Sale {
-  id      Int        @id @default(autoincrement())
-  total   Float
-  items   SaleItem[]
-
-  branchId Int
-  branch   Branch @relation(fields: [branchId], references: [id])
-  userId   Int
-  user     User   @relation(fields: [userId], references: [id])
-
-  createdAt DateTime @default(now())
-}
-
-model SaleItem {
-  id        Int   @id @default(autoincrement())
-  quantity  Int
-  unitPrice Float
-  subtotal  Float
-
-  saleId          Int
-  sale            Sale          @relation(fields: [saleId], references: [id])
-  inventoryItemId Int
-  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id])
-}

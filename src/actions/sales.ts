@@ -17,3 +17,4 @@ export async function getSales(branchId: number) {
     orderBy: { createdAt: "desc" },
   });
 }
+

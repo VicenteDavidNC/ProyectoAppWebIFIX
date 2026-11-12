@@ -26,6 +26,7 @@ Sistema de gestión para taller de reparación de celulares.
 | 📈 Reportes | `src/app/reportes/page.tsx` | [Asignar] | 🔲 TODO |
 | 🏪 Sucursales | `src/app/sucursales/page.tsx` | [Asignar] | 🔲 TODO |
 | 🌐 Portal Clientes | `src/app/portal/page.tsx` | [Asignar] | 🔲 TODO |
+| 🗄️ **Base de Datos** | `prisma/schema.prisma` | **[Encargada de BD]** | 🔲 TODO |
 
 > ❌ **Pedidos de mayoreo: NO incluido** — eliminado del alcance del proyecto.
 
@@ -55,8 +56,52 @@ src/
     ├── prisma.ts     ← Conexión a BD ✅
     └── auth.ts       ← Configuración NextAuth ✅
 prisma/
-├── schema.prisma     ← Modelos de BD ✅
-└── seed.ts           ← Datos iniciales ✅
+├── schema.prisma     ← 🗄️ DISEÑO DE BD — [Encargada de BD] 🔲
+└── seed.ts           ← Datos iniciales — [Encargada de BD] 🔲
+```
+
+## 🗄️ Instrucciones para la encargada de Base de Datos
+
+Tu trabajo está en el archivo **`prisma/schema.prisma`**. Está vacío esperándote.
+
+### Flujo de trabajo:
+```bash
+# 1. Clona el repo y entra a la carpeta
+git clone https://github.com/VicenteDavidNC/ProyectoAppWebIFIX
+cd ProyectoAppWebIFIX
+
+# 2. Instala dependencias
+npm install
+
+# 3. Copia y configura las variables de entorno
+cp .env.example .env.local
+# Edita .env.local: pon tu DATABASE_URL de MySQL
+
+# 4. Cuando tengas modelos listos, crea la migración:
+npx prisma migrate dev --name nombre_descriptivo
+
+# 5. Para abrir el explorador visual de la BD:
+npx prisma studio
+
+# 6. Haz commit y push de tus cambios
+git add prisma/
+git commit -m "feat: agregar modelos [nombre]"
+git push
+```
+
+### Referencia rápida de Prisma:
+```prisma
+model NombreTabla {
+  id        Int      @id @default(autoincrement())
+  nombre    String
+  opcional  String?           // nullable
+  numero    Int      @default(0)
+  activo    Boolean  @default(true)
+  otraTablaId Int
+  otraTabla   OtraTabla @relation(fields: [otraTablaId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
 ```
 
 ## Instalación

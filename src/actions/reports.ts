@@ -13,3 +13,4 @@ export async function getRepairsReport(branchId: number) {
   // TODO: retornar reparaciones agrupadas por estado
   return [];
 }
+

@@ -1,34 +1,23 @@
-// Seed inicial — crea sucursal y admin por defecto
-import { PrismaClient } from "@prisma/client";
-import bcrypt from "bcryptjs";
+// ============================================================
+// Seed — SistemaIFIX
+// RESPONSABLE: [Encargada de BD]
+//
+// Aquí van los datos iniciales para poblar la BD en desarrollo.
+// Agregar seeds conforme se vayan definiendo los modelos.
+//
+// Para correr el seed:
+//   npx prisma db seed
+// ============================================================
 
+import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 async function main() {
-  // Sucursal principal
-  const branch = await prisma.branch.upsert({
-    where: { id: 1 },
-    update: {},
-    create: { name: "Sucursal Principal", address: "Dirección aquí", phone: "0000000" },
-  });
-
-  // Admin por defecto
-  const hashed = await bcrypt.hash("admin123", 10);
-  await prisma.user.upsert({
-    where: { email: "admin@ifix.com" },
-    update: {},
-    create: {
-      email: "admin@ifix.com",
-      password: hashed,
-      name: "Administrador",
-      role: "ADMIN",
-      branches: { connect: { id: branch.id } },
-    },
-  });
-
-  console.log("✅ Seed completado");
+  // TODO: Agregar datos iniciales cuando los modelos estén definidos
+  console.log("⚠️  Seed vacío — agrega datos cuando tengas los modelos listos.");
 }
 
 main()
   .catch(console.error)
   .finally(() => prisma.$disconnect());
+

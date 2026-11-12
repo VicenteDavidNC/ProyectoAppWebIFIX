@@ -29,3 +29,4 @@ export async function deleteUserAction(id: number) {
   await prisma.user.delete({ where: { id } });
   revalidatePath("/usuarios");
 }
+
