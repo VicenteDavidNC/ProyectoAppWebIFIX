@@ -1,39 +1,3 @@
-// ============================================================
-// Prisma Schema — SistemaIFIX
-// ============================================================
-// RESPONSABLE: [Encargada de BD]
-//
-// INSTRUCCIONES PARA EMPEZAR:
-//   1. Diseña aquí los modelos (tablas) del sistema
-//   2. Cuando tengas un modelo listo, corre:
-//        npx prisma migrate dev --name nombre_de_tu_cambio
-//   3. Puedes ir agregando modelos de a poco, no es necesario
-//      tenerlos todos desde el inicio
-//
-// DOCUMENTACIÓN OFICIAL:
-//   https://www.prisma.io/docs/concepts/components/prisma-schema
-//
-// TIPOS DE DATOS COMUNES:
-//   String, Int, Float, Boolean, DateTime
-//   String?  → campo opcional (nullable)
-//   @id      → llave primaria
-//   @unique  → valor único
-//   @default(autoincrement()) → auto-incremental
-//   @default(now())           → fecha/hora actual al crear
-//   @updatedAt                → se actualiza automático
-//
-// EJEMPLO DE MODELO:
-//
-//   model NombreTabla {
-//     id        Int      @id @default(autoincrement())
-//     campo1    String
-//     campo2    String?
-//     createdAt DateTime @default(now())
-//     updatedAt DateTime @updatedAt
-//   }
-//
-// ============================================================
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -43,8 +7,5 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ============================================================
-// AGREGA TUS MODELOS AQUÍ ABAJO 👇
-// ============================================================
-
+// Agrega tus modelos aquí
 

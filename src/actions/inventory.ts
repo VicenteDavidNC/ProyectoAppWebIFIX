@@ -3,7 +3,6 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
-// TODO: Obtener inventario de una sucursal
 export async function getInventory(branchId: number) {
   return prisma.inventoryItem.findMany({
     where: { branchId },
@@ -11,21 +10,17 @@ export async function getInventory(branchId: number) {
   });
 }
 
-// TODO: Crear item de inventario
 export async function createInventoryItemAction(formData: FormData) {
-  // TODO: extraer campos y validar
+  // TODO
   revalidatePath("/inventario");
 }
 
-// TODO: Editar item de inventario
 export async function updateInventoryItemAction(id: number, formData: FormData) {
-  // TODO: actualizar en BD
+  // TODO
   revalidatePath("/inventario");
 }
 
-// TODO: Eliminar item de inventario
 export async function deleteInventoryItemAction(id: number) {
-  // TODO: eliminar de BD
+  // TODO
   revalidatePath("/inventario");
 }
-
