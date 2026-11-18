@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log("🌱 Iniciando seed de la base de datos SistemaIFIX...");
+  console.log("Iniciando seed de la base de datos SistemaIFIX...");
 
   // 1. Limpiar datos existentes (en orden inverso de dependencias)
   await prisma.saleItem.deleteMany({});
@@ -31,7 +31,7 @@ async function main() {
     },
   });
 
-  console.log("✅ Sucursales creadas");
+  console.log("Sucursales creadas");
 
   // 3. Crear Usuarios con Contraseñas Encriptadas
   const passwordAdmin = await bcrypt.hash("admin123", 10);
@@ -64,14 +64,14 @@ async function main() {
     data: {
       email: "recepcion@ifix.com",
       password: passwordRecep,
-      name: "Andres Herrera (Recepción)",
+      name: "Andres Herrera",
       phone: "322-100-0003",
       role: Role.RECEPTIONIST,
       branches: { connect: [{ id: branchCentro.id }] },
     },
   });
 
-  console.log("✅ Usuarios creados (admin, técnico, recepción)");
+  console.log("Usuarios creados (admin, técnico, recepción)");
 
   // 4. Crear Artículos de Inventario
   const itemPantallaIphone = await prisma.inventoryItem.create({
@@ -152,7 +152,7 @@ async function main() {
     },
   });
 
-  console.log("✅ Inventario cargado");
+  console.log("Inventario cargado");
 
   // 5. Crear Reparaciones de Ejemplo
   await prisma.repair.create({
@@ -222,7 +222,7 @@ async function main() {
     },
   });
 
-  console.log("✅ Reparaciones de muestra creadas");
+  console.log("Reparaciones de muestra creadas");
 
   // 6. Crear una Venta de Ejemplo
   const sale = await prisma.sale.create({
@@ -249,13 +249,13 @@ async function main() {
     },
   });
 
-  console.log("✅ Venta de prueba registrada (ID:", sale.id, ")");
-  console.log("🎉 ¡Base de datos poblada con éxito!");
+  console.log("Venta de prueba registrada (ID:", sale.id, ")");
+  console.log("Base de datos poblada con éxito!");
 }
 
 main()
   .catch((e) => {
-    console.error("❌ Error en el seed:", e);
+    console.error("Error en el seed:", e);
     process.exit(1);
   })
   .finally(async () => {
