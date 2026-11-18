@@ -1,5 +1,10 @@
 "use server";
 
+// ============================================================
+// Server Actions: Empleados / Usuarios
+// Responsable: Jonathan
+// ============================================================
+
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 

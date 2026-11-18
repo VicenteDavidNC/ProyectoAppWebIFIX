@@ -1,3 +1,9 @@
+// ============================================================
+// Módulo: Empleados / Usuarios
+// Responsable: Jonathan
+// Archivos relacionados: src/actions/users.ts
+// ============================================================
+
 export default async function UsuariosPage() {
   return (
     <div>

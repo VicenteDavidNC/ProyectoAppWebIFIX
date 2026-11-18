@@ -1,3 +1,8 @@
+// ============================================================
+// Módulo: Panel Principal (Dashboard)
+// Responsable: Abraham
+// ============================================================
+
 export default async function DashboardPage() {
   return (
     <div>

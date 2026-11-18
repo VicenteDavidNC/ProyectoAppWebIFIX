@@ -1,3 +1,9 @@
+// ============================================================
+// Módulo: Inventario & Refacciones
+// Responsable: Camila
+// Archivos relacionados: src/actions/inventory.ts
+// ============================================================
+
 export default async function InventarioPage() {
   return (
     <div>
