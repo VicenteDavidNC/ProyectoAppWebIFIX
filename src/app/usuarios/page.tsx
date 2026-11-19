@@ -1,16 +1,23 @@
-export default async function UsuariosPage() {
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">Usuarios</h1>
-        <button className="bg-primary text-white px-4 py-2 rounded-xl text-sm font-semibold">
-          + Nuevo Empleado
-        </button>
-      </div>
+// ============================================================
+// Módulo: Empleados / Usuarios (CU-08 Gestión de Personal)
+// Responsable: Jonathan
+// Archivos relacionados: src/actions/users.ts
+// ============================================================
 
-      <div className="bg-card border border-border rounded-2xl p-5">
-        {/* tabla de usuarios */}
-      </div>
+import { getUsers, getBranches } from "@/actions/users";
+import { EmployeesClient } from "@/components/usuarios/EmployeesClient";
+
+export const dynamic = "force-dynamic";
+
+export default async function UsuariosPage() {
+  const [employees, branches] = await Promise.all([
+    getUsers(),
+    getBranches(),
+  ]);
+
+  return (
+    <div className="max-w-7xl mx-auto py-2">
+      <EmployeesClient initialEmployees={employees} branches={branches} />
     </div>
   );
 }
