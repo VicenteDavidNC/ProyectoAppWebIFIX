@@ -1,5 +1,10 @@
 "use server";
 
+// ============================================================
+// Server Actions: Inventario
+// Responsable: Camila
+// ============================================================
+
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 

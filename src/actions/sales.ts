@@ -1,5 +1,10 @@
 "use server";
 
+// ============================================================
+// Server Actions: Ventas / POS
+// Responsable: Vicente
+// ============================================================
+
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 

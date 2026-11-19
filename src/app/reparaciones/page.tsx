@@ -1,3 +1,9 @@
+// ============================================================
+// Módulo: Reparaciones (Taller Técnico)
+// Responsable: Vicente
+// Archivos relacionados: src/actions/repairs.ts
+// ============================================================
+
 export default async function ReparacionesPage() {
   return (
     <div>

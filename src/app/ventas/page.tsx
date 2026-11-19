@@ -1,3 +1,9 @@
+// ============================================================
+// Módulo: Caja de Ventas (Punto de Venta / POS)
+// Responsable: Vicente
+// Archivos relacionados: src/actions/sales.ts
+// ============================================================
+
 export default async function VentasPage() {
   return (
     <div>

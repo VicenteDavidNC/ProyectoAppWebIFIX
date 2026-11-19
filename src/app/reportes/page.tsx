@@ -1,3 +1,9 @@
+// ============================================================
+// Módulo: Reportes
+// Responsable: Abraham
+// Archivos relacionados: src/actions/reports.ts
+// ============================================================
+
 export default async function ReportesPage() {
   return (
     <div>
