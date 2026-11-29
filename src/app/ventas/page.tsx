@@ -16,7 +16,7 @@ export default async function VentasPage() {
   const branchId = firstBranch?.id ?? 1;
 
   const [inventory, salesToday] = await Promise.all([
-    getInventoryForSale(branchId),
+    getInventoryForSale(),
     getSalesToday(branchId),
   ]);
 

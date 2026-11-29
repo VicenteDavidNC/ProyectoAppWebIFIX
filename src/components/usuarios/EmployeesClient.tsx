@@ -73,20 +73,23 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
     startTransition(async () => {
       const res = await createUserAction(formData);
       if (res.success) {
-        // Optimistic add
-        const newEmp: EmployeeData = {
-          id: Date.now(),
-          name: formData.get("name") as string,
-          email: formData.get("email") as string,
-          phone: (formData.get("phone") as string) || null,
-          address: (formData.get("address") as string) || null,
-          role: (formData.get("role") as string) || "RECEPTIONIST",
-          branchName:
-            branches.find((b) => String(b.id) === formData.get("branchId"))?.name ||
-            "Sucursal la Lija",
-          branchId: parseInt(formData.get("branchId") as string) || 1,
-        };
-        setEmployees([newEmp, ...employees]);
+        if (res.user) {
+          setEmployees([res.user as EmployeeData, ...employees]);
+        } else {
+          const newEmp: EmployeeData = {
+            id: Date.now(),
+            name: formData.get("name") as string,
+            email: formData.get("email") as string,
+            phone: (formData.get("phone") as string) || null,
+            address: (formData.get("address") as string) || null,
+            role: (formData.get("role") as string) || "RECEPTIONIST",
+            branchName:
+              branches.find((b) => String(b.id) === formData.get("branchId"))?.name ||
+              branches[0]?.name || "Sucursal Centro",
+            branchId: parseInt(formData.get("branchId") as string) || branches[0]?.id || 1,
+          };
+          setEmployees([newEmp, ...employees]);
+        }
         setIsNewOpen(false);
         form.reset();
       } else {

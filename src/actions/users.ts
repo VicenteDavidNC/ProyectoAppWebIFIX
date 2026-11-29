@@ -8,6 +8,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
+import { Role } from "@prisma/client";
 
 export interface EmployeeData {
   id: number;
@@ -21,251 +22,246 @@ export interface EmployeeData {
   createdAt?: Date;
 }
 
-// Datos de respaldo / iniciales basados en producción ifixpv.com.mx
-let memoryEmployees: EmployeeData[] = [
-  {
-    id: 1,
-    name: "Vicente Najera",
-    email: "Michito",
-    phone: "322 300 4455",
-    address: "Sucursal la Lija",
-    role: "ADMIN",
-    branchName: "Sucursal la Lija",
-    branchId: 1,
-    createdAt: new Date(),
-  },
-  {
-    id: 2,
-    name: "Jahziel Najera",
-    email: "Jaziel",
-    phone: "322 453 2626",
-    address: "Sucursal Progreso",
-    role: "MANAGER",
-    branchName: "Sucursal Progreso",
-    branchId: 2,
-    createdAt: new Date(),
-  },
-  {
-    id: 3,
-    name: "Santiago",
-    email: "SantiAraña",
-    phone: "322 889 1020",
-    address: "Sucursal Progreso",
-    role: "RECEPTIONIST",
-    branchName: "Sucursal Progreso",
-    branchId: 2,
-    createdAt: new Date(),
-  },
-  {
-    id: 4,
-    name: "Técnico Maestro",
-    email: "admin@ifix.com",
-    phone: "322 999 0011",
-    address: "Matriz Centro",
-    role: "ADMIN",
-    branchName: "Sucursal la Lija",
-    branchId: 1,
-    createdAt: new Date(),
-  },
-  {
-    id: 5,
-    name: "Amos",
-    email: "Amos",
-    phone: "322 101 2020",
-    address: "Sucursal la Lija",
-    role: "RECEPTIONIST",
-    branchName: "Sucursal la Lija",
-    branchId: 1,
-    createdAt: new Date(),
-  },
-];
-
+/**
+ * Obtener todos los colaboradores / empleados directamente de la base de datos
+ */
 export async function getUsers(): Promise<EmployeeData[]> {
   try {
-    if (prisma && (prisma as any).user) {
-      const users = await (prisma as any).user.findMany({
-        include: { branches: true },
-        orderBy: { createdAt: "desc" },
-      });
+    const users = await prisma.user.findMany({
+      include: { branches: true },
+      orderBy: { id: "desc" },
+    });
 
-      if (users && users.length > 0) {
-        return users.map((u: any) => ({
-          id: u.id,
-          name: u.name || "Sin Nombre",
-          email: u.email,
-          phone: u.phone,
-          address: u.address || "",
-          role: u.role || "RECEPTIONIST",
-          branchName: u.branches?.[0]?.name || "Sin Sucursal",
-          branchId: u.branches?.[0]?.id || null,
-          createdAt: u.createdAt,
-        }));
-      }
-    }
-  } catch {
-    // Si la base de datos no está migrada aún, usamos los datos en memoria
+    return users.map((u) => ({
+      id: u.id,
+      name: u.name || "Sin Nombre",
+      email: u.email,
+      phone: u.phone,
+      address: null,
+      role: u.role || "RECEPTIONIST",
+      branchName: u.branches?.[0]?.name || "Sin Sucursal",
+      branchId: u.branches?.[0]?.id || null,
+      createdAt: u.createdAt,
+    }));
+  } catch (error) {
+    console.error("Error al obtener usuarios de la base de datos:", error);
+    return [];
   }
-
-  return memoryEmployees;
 }
 
+/**
+ * Obtener listado de sucursales activas
+ */
 export async function getBranches() {
   try {
-    if (prisma && (prisma as any).branch) {
-      const branches = await (prisma as any).branch.findMany({
-        orderBy: { name: "asc" },
-      });
-      if (branches && branches.length > 0) return branches;
-    }
-  } catch {
-    // Fallback de sucursales
+    const branches = await prisma.branch.findMany({
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, address: true },
+    });
+
+    if (branches.length > 0) return branches;
+  } catch (error) {
+    console.error("Error al obtener sucursales:", error);
   }
 
-  return [
-    { id: 1, name: "Sucursal la Lija", address: "Colonia la Lija #45" },
-    { id: 2, name: "Sucursal Progreso", address: "Calle Progreso #120" },
-  ];
+  return [];
 }
 
+/**
+ * Crear un nuevo empleado en la base de datos
+ */
 export async function createUserAction(formData: FormData) {
   try {
-    const name = formData.get("name") as string;
-    const email = formData.get("email") as string;
-    const phone = (formData.get("phone") as string) || null;
-    const address = (formData.get("address") as string) || null;
-    const password = formData.get("password") as string;
-    const role = (formData.get("role") as string) || "RECEPTIONIST";
-    const branchIdStr = formData.get("branchId") as string;
-    const branchId = branchIdStr ? parseInt(branchIdStr) : 1;
+    const name = formData.get("name")?.toString()?.trim();
+    const email = formData.get("email")?.toString()?.trim();
+    const phone = formData.get("phone")?.toString()?.trim() || null;
+    const password = formData.get("password")?.toString();
+    const roleRaw = formData.get("role")?.toString() || "RECEPTIONIST";
+    const branchIdStr = formData.get("branchId")?.toString();
+    const branchId = branchIdStr ? parseInt(branchIdStr, 10) : null;
 
     if (!name || !email || !password) {
-      return { success: false, error: "Nombre, usuario y contraseña son requeridos" };
+      return { success: false, error: "Nombre, usuario/email y contraseña son obligatorios." };
+    }
+
+    // Verificar si el correo o usuario ya existe
+    const existing = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (existing) {
+      return { success: false, error: `El usuario o correo "${email}" ya se encuentra registrado.` };
+    }
+
+    // Mapear rol a los valores válidos del Enum de Prisma
+    let roleEnum: Role = Role.RECEPTIONIST;
+    if (roleRaw === "ADMIN" || roleRaw === "MANAGER") {
+      roleEnum = Role.ADMIN;
+    } else if (roleRaw === "TECHNICIAN") {
+      roleEnum = Role.TECHNICIAN;
+    } else {
+      roleEnum = Role.RECEPTIONIST;
+    }
+
+    // Validar sucursal si se especificó
+    let branchConnect = undefined;
+    if (branchId && !isNaN(branchId)) {
+      const branchExists = await prisma.branch.findUnique({ where: { id: branchId } });
+      if (branchExists) {
+        branchConnect = { connect: [{ id: branchId }] };
+      } else {
+        const firstBranch = await prisma.branch.findFirst({ orderBy: { id: "asc" } });
+        if (firstBranch) {
+          branchConnect = { connect: [{ id: firstBranch.id }] };
+        }
+      }
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Intentar guardar con Prisma
-    let savedInDb = false;
-    try {
-      if (prisma && (prisma as any).user) {
-        const existing = await (prisma as any).user.findUnique({
-          where: { email },
-        });
-
-        if (existing) {
-          return { success: false, error: "El usuario o correo ya está registrado" };
-        }
-
-        await (prisma as any).user.create({
-          data: {
-            name,
-            email,
-            phone,
-            password: hashedPassword,
-            role,
-            ...(branchId ? { branches: { connect: [{ id: branchId }] } } : {}),
-          },
-        });
-        savedInDb = true;
-      }
-    } catch {
-      // BD en preparación
-    }
-
-    // Si la BD aún no está activa, registramos en memoria para permitir pruebas inmediatas
-    if (!savedInDb) {
-      const branchName = branchId === 2 ? "Sucursal Progreso" : "Sucursal la Lija";
-      const newEmp: EmployeeData = {
-        id: Date.now(),
+    const newUser = await prisma.user.create({
+      data: {
         name,
         email,
         phone,
-        address,
-        role,
-        branchName,
-        branchId,
-        createdAt: new Date(),
-      };
-      memoryEmployees.unshift(newEmp);
-    }
+        password: hashedPassword,
+        role: roleEnum,
+        ...(branchConnect ? { branches: branchConnect } : {}),
+      },
+      include: {
+        branches: true,
+      },
+    });
 
     revalidatePath("/usuarios");
-    return { success: true };
+    revalidatePath("/dashboard");
+    revalidatePath("/reparaciones");
+
+    return {
+      success: true,
+      user: {
+        id: newUser.id,
+        name: newUser.name,
+        email: newUser.email,
+        phone: newUser.phone,
+        role: newUser.role,
+        branchName: newUser.branches?.[0]?.name || "Sin Sucursal",
+        branchId: newUser.branches?.[0]?.id || null,
+        createdAt: newUser.createdAt,
+      },
+    };
   } catch (err: any) {
     console.error("Error en createUserAction:", err);
-    return { success: false, error: err.message || "Error al registrar empleado" };
+    return { success: false, error: err.message || "Error al registrar empleado en la base de datos." };
   }
 }
 
+/**
+ * Actualizar datos de un empleado existente
+ */
 export async function updateUserAction(id: number, formData: FormData) {
   try {
-    const name = formData.get("name") as string;
-    const email = formData.get("email") as string;
-    const phone = (formData.get("phone") as string) || null;
-    const address = (formData.get("address") as string) || null;
-    const password = formData.get("password") as string;
-    const role = (formData.get("role") as string) || "RECEPTIONIST";
-    const branchIdStr = formData.get("branchId") as string;
-    const branchId = branchIdStr ? parseInt(branchIdStr) : null;
+    const name = formData.get("name")?.toString()?.trim();
+    const email = formData.get("email")?.toString()?.trim();
+    const phone = formData.get("phone")?.toString()?.trim() || null;
+    const password = formData.get("password")?.toString();
+    const roleRaw = formData.get("role")?.toString() || "RECEPTIONIST";
+    const branchIdStr = formData.get("branchId")?.toString();
+    const branchId = branchIdStr ? parseInt(branchIdStr, 10) : null;
 
-    let updateData: any = { name, email, phone, role };
-    if (password && password.trim().length > 0) {
-      updateData.password = await bcrypt.hash(password, 10);
+    if (!name || !email) {
+      return { success: false, error: "Nombre y usuario/email son obligatorios." };
     }
 
-    try {
-      if (prisma && (prisma as any).user) {
-        if (branchId) {
-          updateData.branches = { set: [{ id: branchId }] };
-        }
-        await (prisma as any).user.update({
-          where: { id },
-          data: updateData,
-        });
-      }
-    } catch {
-      // BD en preparación
-    }
-
-    // Actualizar en memoria
-    const index = memoryEmployees.findIndex((e) => e.id === id);
-    if (index !== -1) {
-      const branchName = branchId === 2 ? "Sucursal Progreso" : "Sucursal la Lija";
-      memoryEmployees[index] = {
-        ...memoryEmployees[index],
-        name,
+    // Verificar si el nuevo email está ocupado por otro usuario
+    const duplicate = await prisma.user.findFirst({
+      where: {
         email,
-        phone,
-        address,
-        role,
-        branchName,
-        branchId: branchId || memoryEmployees[index].branchId,
-      };
+        NOT: { id },
+      },
+    });
+
+    if (duplicate) {
+      return { success: false, error: `El usuario o correo "${email}" ya está en uso por otro colaborador.` };
     }
+
+    let roleEnum: Role = Role.RECEPTIONIST;
+    if (roleRaw === "ADMIN" || roleRaw === "MANAGER") {
+      roleEnum = Role.ADMIN;
+    } else if (roleRaw === "TECHNICIAN") {
+      roleEnum = Role.TECHNICIAN;
+    } else {
+      roleEnum = Role.RECEPTIONIST;
+    }
+
+    const updateData: any = {
+      name,
+      email,
+      phone,
+      role: roleEnum,
+    };
+
+    if (password && password.trim().length > 0) {
+      updateData.password = await bcrypt.hash(password.trim(), 10);
+    }
+
+    if (branchId && !isNaN(branchId)) {
+      const branchExists = await prisma.branch.findUnique({ where: { id: branchId } });
+      if (branchExists) {
+        updateData.branches = { set: [{ id: branchId }] };
+      }
+    }
+
+    await prisma.user.update({
+      where: { id },
+      data: updateData,
+    });
 
     revalidatePath("/usuarios");
+    revalidatePath("/dashboard");
+    revalidatePath("/reparaciones");
+
     return { success: true };
   } catch (err: any) {
     console.error("Error en updateUserAction:", err);
-    return { success: false, error: err.message || "Error al actualizar empleado" };
+    return { success: false, error: err.message || "Error al actualizar empleado en la base de datos." };
   }
 }
 
+/**
+ * Eliminar empleado con validación de historial
+ */
 export async function deleteUserAction(id: number) {
   try {
-    try {
-      if (prisma && (prisma as any).user) {
-        await (prisma as any).user.delete({ where: { id } });
-      }
-    } catch {
-      // BD en preparación
+    const userWithDeps = await prisma.user.findUnique({
+      where: { id },
+      include: {
+        _count: {
+          select: { sales: true, repairs: true },
+        },
+      },
+    });
+
+    if (!userWithDeps) {
+      return { success: false, error: "El empleado no existe o ya fue eliminado." };
     }
 
-    memoryEmployees = memoryEmployees.filter((e) => e.id !== id);
+    if (userWithDeps._count.sales > 0 || userWithDeps._count.repairs > 0) {
+      return {
+        success: false,
+        error: `No se puede eliminar a "${userWithDeps.name || userWithDeps.email}" porque tiene ${userWithDeps._count.sales} ventas y/o ${userWithDeps._count.repairs} órdenes de servicio registradas a su nombre.`,
+      };
+    }
+
+    await prisma.user.delete({ where: { id } });
+
     revalidatePath("/usuarios");
+    revalidatePath("/dashboard");
+    revalidatePath("/reparaciones");
+
     return { success: true };
   } catch (err: any) {
     console.error("Error en deleteUserAction:", err);
-    return { success: false, error: err.message || "Error al eliminar empleado" };
+    return { success: false, error: err.message || "Error al eliminar empleado de la base de datos." };
   }
 }

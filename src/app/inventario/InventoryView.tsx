@@ -146,7 +146,7 @@ export function InventoryView({
     description: "",
     cost: "",
     price: "",
-    stock: "0",
+    stock: "5",
     branchId: branches[0]?.id?.toString() || "1",
   });
 
@@ -199,7 +199,7 @@ export function InventoryView({
       description: "",
       cost: "",
       price: "",
-      stock: "0",
+      stock: "5",
       branchId: branches[0]?.id?.toString() || "1",
     });
     setIsItemModalOpen(true);
