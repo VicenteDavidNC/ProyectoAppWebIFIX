@@ -1,23 +1,28 @@
-// ============================================================
-// Módulo: Caja de Ventas (Punto de Venta / POS)
-// Responsable: Vicente
-// Archivos relacionados: src/actions/sales.ts
-// ============================================================
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getInventoryForSale, getSalesToday } from "@/actions/sales";
+import { POSView } from "@/components/POSView";
+
+export const dynamic = "force-dynamic";
 
 export default async function VentasPage() {
+  const session = await getServerSession(authOptions);
+  if (!session) redirect("/login");
+
+  // Usamos sucursal 1 por default — cuando haya multi-sucursal se lee del perfil del usuario
+  const branchId = 1;
+
+  const [inventory, salesToday] = await Promise.all([
+    getInventoryForSale(branchId),
+    getSalesToday(branchId),
+  ]);
+
   return (
-    <div>
-      <h1 className="text-2xl font-bold mb-6">Ventas</h1>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-card border border-border rounded-2xl p-5 min-h-[400px]">
-          <h2 className="font-semibold mb-4">Punto de Venta</h2>
-        </div>
-
-        <div className="bg-card border border-border rounded-2xl p-5 min-h-[400px]">
-          <h2 className="font-semibold mb-4">Ventas del Día</h2>
-        </div>
-      </div>
-    </div>
+    <POSView
+      inventory={inventory}
+      salesToday={salesToday}
+      branchId={branchId}
+    />
   );
 }

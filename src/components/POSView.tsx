@@ -1,0 +1,289 @@
+"use client";
+
+import { useState, useTransition, useMemo } from "react";
+import { ShoppingCart, Search, Plus, Minus, Trash2, CheckCircle, AlertCircle, Loader2 } from "lucide-react";
+import { createSaleAction, type CartItem } from "@/actions/sales";
+
+type InventoryItem = {
+  id: number;
+  name: string;
+  sku: string | null;
+  price: number;
+  stock: number;
+  category: string;
+};
+
+type SaleToday = {
+  id: number;
+  total: number;
+  createdAt: Date;
+  user: { name: string | null };
+  items: { quantity: number; unitPrice: number; inventoryItem: { name: string } }[];
+};
+
+type Props = {
+  inventory: InventoryItem[];
+  salesToday: SaleToday[];
+  branchId: number;
+};
+
+export function POSView({ inventory, salesToday, branchId }: Props) {
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [search, setSearch] = useState("");
+  const [isPending, startTransition] = useTransition();
+  const [toast, setToast] = useState<{ type: "ok" | "error"; msg: string } | null>(null);
+
+  const filtered = useMemo(
+    () =>
+      inventory.filter(
+        (i) =>
+          i.name.toLowerCase().includes(search.toLowerCase()) ||
+          (i.sku && i.sku.toLowerCase().includes(search.toLowerCase()))
+      ),
+    [inventory, search]
+  );
+
+  const total = cart.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+  const totalHoy = salesToday.reduce((s, v) => s + v.total, 0);
+
+  function addToCart(item: InventoryItem) {
+    setCart((prev) => {
+      const existing = prev.find((c) => c.inventoryItemId === item.id);
+      if (existing) {
+        if (existing.quantity >= item.stock) return prev;
+        return prev.map((c) =>
+          c.inventoryItemId === item.id ? { ...c, quantity: c.quantity + 1 } : c
+        );
+      }
+      return [...prev, { inventoryItemId: item.id, name: item.name, quantity: 1, unitPrice: item.price }];
+    });
+  }
+
+  function changeQty(id: number, delta: number, maxStock: number) {
+    setCart((prev) =>
+      prev
+        .map((c) =>
+          c.inventoryItemId === id
+            ? { ...c, quantity: Math.min(Math.max(c.quantity + delta, 1), maxStock) }
+            : c
+        )
+        .filter((c) => c.quantity > 0)
+    );
+  }
+
+  function removeFromCart(id: number) {
+    setCart((prev) => prev.filter((c) => c.inventoryItemId !== id));
+  }
+
+  function showToast(type: "ok" | "error", msg: string) {
+    setToast({ type, msg });
+    setTimeout(() => setToast(null), 3500);
+  }
+
+  function handleVenta() {
+    if (cart.length === 0) return;
+    startTransition(async () => {
+      try {
+        await createSaleAction(cart, branchId);
+        setCart([]);
+        setSearch("");
+        showToast("ok", `Venta registrada — Total: $${total.toFixed(2)}`);
+      } catch (e: unknown) {
+        showToast("error", e instanceof Error ? e.message : "Error al registrar la venta");
+      }
+    });
+  }
+
+  return (
+    <div className="relative">
+      {/* Toast */}
+      {toast && (
+        <div
+          className={`fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium transition-all ${
+            toast.type === "ok"
+              ? "bg-emerald-500/20 border border-emerald-500/40 text-emerald-300"
+              : "bg-red-500/20 border border-red-500/40 text-red-300"
+          }`}
+        >
+          {toast.type === "ok" ? <CheckCircle className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+          {toast.msg}
+        </div>
+      )}
+
+      <h1 className="text-2xl font-bold mb-6">Caja de Ventas</h1>
+
+      <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
+        {/* ── Columna izquierda: catálogo ── */}
+        <div className="xl:col-span-3 flex flex-col gap-4">
+          {/* Búsqueda */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/40" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar artículo por nombre o SKU..."
+              className="w-full pl-10 pr-4 py-2.5 bg-card border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+            />
+          </div>
+
+          {/* Grid de artículos */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[55vh] overflow-y-auto pr-1">
+            {filtered.length === 0 && (
+              <p className="col-span-3 text-center text-foreground/40 text-sm py-10">
+                No se encontraron artículos
+              </p>
+            )}
+            {filtered.map((item) => {
+              const inCart = cart.find((c) => c.inventoryItemId === item.id);
+              const agotado = item.stock === 0;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => !agotado && addToCart(item)}
+                  disabled={agotado}
+                  className={`bg-card border rounded-xl p-3 text-left transition-all ${
+                    agotado
+                      ? "border-border opacity-40 cursor-not-allowed"
+                      : inCart
+                      ? "border-primary/60 ring-1 ring-primary/30 hover:border-primary"
+                      : "border-border hover:border-primary/50 hover:bg-primary/5"
+                  }`}
+                >
+                  <p className="text-xs text-foreground/40 font-mono mb-1 truncate">
+                    {item.sku || item.category}
+                  </p>
+                  <p className="text-sm font-semibold truncate">{item.name}</p>
+                  <div className="flex items-center justify-between mt-2">
+                    <span className="text-primary font-bold">${item.price.toFixed(2)}</span>
+                    <span className={`text-xs ${item.stock <= 3 ? "text-amber-400" : "text-foreground/40"}`}>
+                      {item.stock} en stock
+                    </span>
+                  </div>
+                  {inCart && (
+                    <div className="mt-1.5 text-xs text-primary font-medium">
+                      ✓ {inCart.quantity} en carrito
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* ── Columna derecha: carrito + historial ── */}
+        <div className="xl:col-span-2 flex flex-col gap-4">
+          {/* Carrito */}
+          <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <ShoppingCart className="w-4 h-4 text-primary" />
+              <h2 className="font-semibold">Carrito</h2>
+              {cart.length > 0 && (
+                <span className="ml-auto text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full font-medium">
+                  {cart.length} artículo{cart.length !== 1 ? "s" : ""}
+                </span>
+              )}
+            </div>
+
+            {cart.length === 0 ? (
+              <p className="text-foreground/30 text-sm text-center py-6">
+                Selecciona artículos del catálogo
+              </p>
+            ) : (
+              <ul className="space-y-2 max-h-52 overflow-y-auto">
+                {cart.map((item) => {
+                  const invItem = inventory.find((i) => i.id === item.inventoryItemId);
+                  return (
+                    <li
+                      key={item.inventoryItemId}
+                      className="flex items-center gap-2 text-sm"
+                    >
+                      <span className="flex-1 truncate">{item.name}</span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => changeQty(item.inventoryItemId, -1, invItem?.stock ?? 99)}
+                          className="w-6 h-6 rounded-lg bg-border hover:bg-primary/20 flex items-center justify-center transition-colors"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="w-6 text-center font-mono font-bold text-xs">
+                          {item.quantity}
+                        </span>
+                        <button
+                          onClick={() => changeQty(item.inventoryItemId, 1, invItem?.stock ?? 99)}
+                          className="w-6 h-6 rounded-lg bg-border hover:bg-primary/20 flex items-center justify-center transition-colors"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                      <span className="w-16 text-right font-mono text-xs text-foreground/60">
+                        ${(item.unitPrice * item.quantity).toFixed(2)}
+                      </span>
+                      <button
+                        onClick={() => removeFromCart(item.inventoryItemId)}
+                        className="text-red-400/60 hover:text-red-400 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {/* Total y botón */}
+            <div className="border-t border-border pt-3 mt-1">
+              <div className="flex justify-between items-center mb-3">
+                <span className="text-sm text-foreground/50">Total</span>
+                <span className="text-xl font-black text-primary">${total.toFixed(2)}</span>
+              </div>
+              <button
+                onClick={handleVenta}
+                disabled={cart.length === 0 || isPending}
+                className="w-full flex items-center justify-center gap-2 bg-primary hover:bg-primary-hover text-white font-bold py-2.5 rounded-xl transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {isPending ? (
+                  <><Loader2 className="w-4 h-4 animate-spin" /> Registrando...</>
+                ) : (
+                  "Registrar Venta"
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Ventas de hoy */}
+          <div className="bg-card border border-border rounded-2xl p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="font-semibold text-sm">Ventas de Hoy</h2>
+              <span className="text-primary font-bold text-sm">${totalHoy.toFixed(2)}</span>
+            </div>
+            {salesToday.length === 0 ? (
+              <p className="text-foreground/30 text-xs text-center py-4">Sin ventas hoy</p>
+            ) : (
+              <ul className="space-y-2 max-h-48 overflow-y-auto">
+                {salesToday.map((venta) => (
+                  <li key={venta.id} className="text-xs border border-border rounded-lg p-2.5">
+                    <div className="flex justify-between mb-1">
+                      <span className="text-foreground/50">
+                        {new Date(venta.createdAt).toLocaleTimeString("es-MX", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                        {" · "}
+                        {venta.user.name}
+                      </span>
+                      <span className="font-bold text-primary">${venta.total.toFixed(2)}</span>
+                    </div>
+                    <p className="text-foreground/40 truncate">
+                      {venta.items.map((i) => `${i.quantity}x ${i.inventoryItem.name}`).join(", ")}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
