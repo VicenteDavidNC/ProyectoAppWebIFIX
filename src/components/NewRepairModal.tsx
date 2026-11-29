@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { X, User, Phone, Mail, Smartphone, Lock, Zap, Droplet, Sim, Package, AlertCircle, CheckCircle, Loader2 } from "lucide-react";
+import { X, User, Phone, Mail, Smartphone, Lock, Zap, Droplet, Cpu, Package, AlertCircle, CheckCircle, Loader2 } from "lucide-react";
 import { createRepairAction } from "@/actions/repairs";
 
 type Technician = { id: number; name: string | null; role: string };
@@ -92,7 +92,7 @@ export function NewRepairModal({ technicians, branchId, onClose }: Props) {
                 {[
                   { name: "isPoweredOn", label: "Enciende", icon: Zap },
                   { name: "isWet", label: "Con humedad", icon: Droplet },
-                  { name: "hasSim", label: "Con SIM", icon: Sim },
+                  { name: "hasSim", label: "Con SIM", icon: Cpu },
                   { name: "hasCase", label: "Con funda", icon: Package },
                 ].map(({ name, label, icon: Icon }) => (
                   <label key={name} className="flex items-center gap-2 px-3 py-2 rounded-xl border border-border bg-background cursor-pointer hover:border-primary/40 transition-colors text-sm">
