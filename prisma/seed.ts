@@ -14,6 +14,17 @@ async function main() {
   await prisma.user.deleteMany({});
   await prisma.branch.deleteMany({});
 
+  try {
+    await prisma.$executeRawUnsafe(`ALTER TABLE Branch AUTO_INCREMENT = 1`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE User AUTO_INCREMENT = 1`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE InventoryItem AUTO_INCREMENT = 1`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE Repair AUTO_INCREMENT = 1`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE Sale AUTO_INCREMENT = 1`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE SaleItem AUTO_INCREMENT = 1`);
+  } catch (e) {
+    console.log("Nota sobre AUTO_INCREMENT:", e);
+  }
+
   // 2. Crear Sucursales
   const branchCentro = await prisma.branch.create({
     data: {
