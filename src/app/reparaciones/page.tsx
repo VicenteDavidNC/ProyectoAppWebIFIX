@@ -1,22 +1,27 @@
-// ============================================================
-// Módulo: Reparaciones (Taller Técnico)
-// Responsable: Vicente
-// Archivos relacionados: src/actions/repairs.ts
-// ============================================================
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getRepairs, getTechnicians } from "@/actions/repairs";
+import { RepairsView } from "@/components/RepairsView";
+
+export const dynamic = "force-dynamic";
 
 export default async function ReparacionesPage() {
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">Reparaciones</h1>
-        <button className="bg-primary text-white px-4 py-2 rounded-xl text-sm font-semibold">
-          + Nueva Reparación
-        </button>
-      </div>
+  const session = await getServerSession(authOptions);
+  if (!session) redirect("/login");
 
-      <div className="bg-card border border-border rounded-2xl p-5">
-        {/* tabla de reparaciones */}
-      </div>
-    </div>
+  const branchId = 1;
+
+  const [repairs, technicians] = await Promise.all([
+    getRepairs(branchId),
+    getTechnicians(),
+  ]);
+
+  return (
+    <RepairsView
+      repairs={repairs}
+      technicians={technicians}
+      branchId={branchId}
+    />
   );
 }
