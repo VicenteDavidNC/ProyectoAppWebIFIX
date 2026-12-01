@@ -195,7 +195,7 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
             Gestión de Personal
           </h1>
           <p className="text-sm text-foreground/60">
-            Control de acceso, colaboradores y asignación de sucursales (CU-08)
+            Control de acceso, colaboradores y asignación de sucursales
           </p>
         </div>
 
@@ -207,7 +207,7 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
           className="bg-primary hover:bg-primary-hover active:scale-95 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md shadow-primary/20 transition-all flex items-center gap-2 cursor-pointer w-fit"
         >
           <Plus className="w-4 h-4" />
-          <span>+ Nuevo Empleado</span>
+          <span>Nuevo Empleado</span>
         </button>
       </div>
 
