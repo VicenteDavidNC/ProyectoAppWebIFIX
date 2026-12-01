@@ -12,6 +12,7 @@ import {
   LogOut,
   User,
 } from "lucide-react";
+import { signOut, useSession } from "next-auth/react";
 import { clsx } from "clsx";
 
 const navItems = [
@@ -23,8 +24,19 @@ const navItems = [
   { href: "/usuarios",     label: "Empleados",       icon: Users },
 ];
 
+const ROLE_LABELS: Record<string, string> = {
+  ADMIN: "Administrador",
+  TECHNICIAN: "Técnico",
+  RECEPTIONIST: "Recepción / Caja",
+};
+
 export function Sidebar() {
   const pathname = usePathname();
+  const { data: session } = useSession();
+
+  const userName = session?.user?.name || session?.user?.email || "Usuario";
+  const rawRole = (session?.user as { role?: string } | undefined)?.role || "";
+  const userRole = ROLE_LABELS[rawRole] || rawRole || "Personal";
 
   return (
     <aside className="w-64 shrink-0 h-full flex flex-col bg-card border-r border-border">
@@ -60,25 +72,24 @@ export function Sidebar() {
         })}
       </nav>
 
-      {/* Perfil de Usuario y Logout (según maqueta) */}
+      {/* Perfil de Usuario y Logout */}
       <div className="p-3 border-t border-border space-y-2">
         <div className="flex items-center gap-3 px-3 py-2 rounded-xl bg-foreground/[0.03] border border-border/60">
           <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0">
             <User className="w-4 h-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold text-foreground truncate">Vicente Nájera</p>
+            <p className="text-xs font-bold text-foreground truncate">{userName}</p>
             <p className="text-[10px] font-semibold text-primary uppercase tracking-wider">
-              Administrador
+              {userRole}
             </p>
           </div>
         </div>
 
         <button
-          onClick={() => {
-            alert("Módulo de autenticación en desarrollo por el equipo.");
-          }}
-          className="flex items-center gap-2.5 w-full px-3 py-2 rounded-xl text-xs font-medium text-red-500/80 hover:bg-red-500/10 hover:text-red-600 transition-colors"
+          type="button"
+          onClick={() => signOut({ callbackUrl: "/login" })}
+          className="flex items-center gap-2.5 w-full px-3 py-2 rounded-xl text-xs font-medium text-red-500/80 hover:bg-red-500/10 hover:text-red-500 transition-colors cursor-pointer"
         >
           <LogOut className="w-3.5 h-3.5" />
           Cerrar Sesión

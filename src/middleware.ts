@@ -1,19 +1,29 @@
+import { withAuth } from "next-auth/middleware";
 import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
 
-// ============================================================
-// Middleware de Autenticación
-// Nota: Temporalmente deshabilitada la redirección obligatoria a login
-// para permitir trabajar en Dashboard y Reportes de forma independiente.
-// ============================================================
+export default withAuth(
+  function middleware() {
+    return NextResponse.next();
+  },
+  {
+    callbacks: {
+      authorized: ({ token }) => !!token,
+    },
+    pages: {
+      signIn: "/login",
+    },
+  }
+);
 
-export function middleware(req: NextRequest) {
-  return NextResponse.next();
-}
-
+// Rutas protegidas (todo excepto /login, /portal y /api/auth)
 export const config = {
   matcher: [
     "/dashboard/:path*",
+    "/reparaciones/:path*",
+    "/inventario/:path*",
+    "/ventas/:path*",
+    "/usuarios/:path*",
     "/reportes/:path*",
+    "/sucursales/:path*",
   ],
 };

@@ -12,10 +12,11 @@ export const authOptions: NextAuthOptions = {
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) return null;
+        const identifier = credentials?.email?.trim();
+        if (!identifier || !credentials?.password) return null;
 
         const user = await prisma.user.findUnique({
-          where: { email: credentials.email },
+          where: { email: identifier },
         });
 
         if (!user) throw new Error("Usuario no encontrado");
