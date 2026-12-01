@@ -91,7 +91,7 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
             role: (formData.get("role") as string) || "RECEPTIONIST",
             branchName:
               branches.find((b) => String(b.id) === formData.get("branchId"))?.name ||
-              branches[0]?.name || "Sucursal Centro",
+              branches[0]?.name || "Sucursal La Lija",
             branchId: parseInt(formData.get("branchId") as string) || branches[0]?.id || 1,
           };
           setEmployees([newEmp, ...employees]);
