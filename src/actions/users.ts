@@ -9,6 +9,8 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
 import { Role } from "@prisma/client";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 
 export interface EmployeeData {
   id: number;
@@ -20,6 +22,33 @@ export interface EmployeeData {
   branchName?: string;
   branchId?: number | null;
   createdAt?: Date;
+}
+
+/**
+ * Verificar que el usuario actual tenga rol ADMIN en la base de datos.
+ */
+async function requireAdmin(): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    return { ok: false, error: "No autenticado." };
+  }
+
+  const sessionUserId = parseInt((session.user as { id?: string })?.id || "0", 10);
+  const dbUser = sessionUserId
+    ? await prisma.user.findUnique({ where: { id: sessionUserId }, select: { role: true } })
+    : session.user.email
+    ? await prisma.user.findUnique({ where: { email: session.user.email }, select: { role: true } })
+    : null;
+
+  const effectiveRole = dbUser?.role || (session.user as { role?: string }).role;
+  if (effectiveRole !== Role.ADMIN) {
+    return {
+      ok: false,
+      error: "Acceso denegado: solo el administrador puede agregar, modificar o eliminar empleados.",
+    };
+  }
+
+  return { ok: true };
 }
 
 /**
@@ -68,10 +97,15 @@ export async function getBranches() {
 }
 
 /**
- * Crear un nuevo empleado en la base de datos
+ * Crear un nuevo empleado en la base de datos (Solo Administrador)
  */
 export async function createUserAction(formData: FormData) {
   try {
+    const auth = await requireAdmin();
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+
     const name = formData.get("name")?.toString()?.trim();
     const email = formData.get("email")?.toString()?.trim();
     const phone = formData.get("phone")?.toString()?.trim() || null;
@@ -157,10 +191,15 @@ export async function createUserAction(formData: FormData) {
 }
 
 /**
- * Actualizar datos de un empleado existente
+ * Actualizar datos de un empleado existente (Solo Administrador)
  */
 export async function updateUserAction(id: number, formData: FormData) {
   try {
+    const auth = await requireAdmin();
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+
     const name = formData.get("name")?.toString()?.trim();
     const email = formData.get("email")?.toString()?.trim();
     const phone = formData.get("phone")?.toString()?.trim() || null;
@@ -229,10 +268,15 @@ export async function updateUserAction(id: number, formData: FormData) {
 }
 
 /**
- * Eliminar empleado con validación de historial
+ * Eliminar empleado con validación de historial (Solo Administrador)
  */
 export async function deleteUserAction(id: number) {
   try {
+    const auth = await requireAdmin();
+    if (!auth.ok) {
+      return { success: false, error: auth.error };
+    }
+
     const userWithDeps = await prisma.user.findUnique({
       where: { id },
       include: {

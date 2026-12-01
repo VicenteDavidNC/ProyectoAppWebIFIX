@@ -26,9 +26,10 @@ import {
 interface Props {
   initialEmployees: EmployeeData[];
   branches: { id: number; name: string }[];
+  isAdmin: boolean;
 }
 
-export function EmployeesClient({ initialEmployees, branches }: Props) {
+export function EmployeesClient({ initialEmployees, branches, isAdmin }: Props) {
   const [employees, setEmployees] = useState<EmployeeData[]>(initialEmployees);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
@@ -63,9 +64,10 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
   const adminCount = employees.filter((e) => e.role === "ADMIN").length;
   const staffCount = employees.filter((e) => e.role !== "ADMIN").length;
 
-  // Manejador: Crear Empleado
+  // Manejador: Crear Empleado (Solo Administrador)
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!isAdmin) return;
     setErrorMessage(null);
     const form = e.currentTarget;
     const formData = new FormData(form);
@@ -98,10 +100,10 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
     });
   };
 
-  // Manejador: Editar Empleado
+  // Manejador: Editar Empleado (Solo Administrador)
   const handleUpdate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!selectedEmployee) return;
+    if (!isAdmin || !selectedEmployee) return;
     setErrorMessage(null);
     const form = e.currentTarget;
     const formData = new FormData(form);
@@ -114,6 +116,9 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
           branches.find((b) => b.id === branchId)?.name ||
           selectedEmployee.branchName;
 
+        const rawRole = (formData.get("role") as string) || selectedEmployee.role;
+        const normalizedRole = rawRole === "MANAGER" ? "ADMIN" : rawRole;
+
         setEmployees(
           employees.map((emp) =>
             emp.id === selectedEmployee.id
@@ -123,7 +128,7 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
                   email: formData.get("email") as string,
                   phone: (formData.get("phone") as string) || null,
                   address: (formData.get("address") as string) || null,
-                  role: (formData.get("role") as string) || emp.role,
+                  role: normalizedRole,
                   branchId,
                   branchName,
                 }
@@ -138,19 +143,24 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
     });
   };
 
-  // Manejador: Eliminar Empleado
+  // Manejador: Eliminar Empleado (Solo Administrador)
   const handleDelete = async (id: number, name: string) => {
+    if (!isAdmin) return;
     if (confirm(`¿Estás seguro de eliminar a ${name}?`)) {
+      setErrorMessage(null);
       startTransition(async () => {
         const res = await deleteUserAction(id);
         if (res.success) {
           setEmployees(employees.filter((e) => e.id !== id));
+        } else {
+          setErrorMessage(res.error || "No se pudo eliminar el empleado.");
         }
       });
     }
   };
 
   const openEdit = (emp: EmployeeData) => {
+    if (!isAdmin) return;
     setSelectedEmployee(emp);
     setErrorMessage(null);
     setIsEditOpen(true);
@@ -164,6 +174,13 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
         </span>
       );
     }
+    if (role === "TECHNICIAN") {
+      return (
+        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0]">
+          Técnico
+        </span>
+      );
+    }
     if (role === "MANAGER") {
       return (
         <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0]">
@@ -173,7 +190,7 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
     }
     return (
       <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#fffbeb] text-[#b45309] border border-[#fde68a]">
-        Cajero
+        Cajero / Recepción
       </span>
     );
   };
@@ -191,17 +208,40 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
           </p>
         </div>
 
-        <button
-          onClick={() => {
-            setErrorMessage(null);
-            setIsNewOpen(true);
-          }}
-          className="bg-primary hover:bg-primary-hover active:scale-95 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md shadow-primary/20 transition-all flex items-center gap-2 cursor-pointer w-fit"
-        >
-          <Plus className="w-4 h-4" />
-          <span>+ Nuevo Empleado</span>
-        </button>
+        {isAdmin ? (
+          <button
+            onClick={() => {
+              setErrorMessage(null);
+              setIsNewOpen(true);
+            }}
+            className="bg-primary hover:bg-primary-hover active:scale-95 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md shadow-primary/20 transition-all flex items-center gap-2 cursor-pointer w-fit"
+          >
+            <Plus className="w-4 h-4" />
+            <span>+ Nuevo Empleado</span>
+          </button>
+        ) : (
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-semibold w-fit">
+            <Shield className="w-3.5 h-3.5" />
+            <span>Solo lectura · Gestión exclusiva del Administrador</span>
+          </div>
+        )}
       </div>
+
+      {errorMessage && !isNewOpen && !isEditOpen && (
+        <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setErrorMessage(null)}
+            className="text-red-400/60 hover:text-red-400"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Tarjetas de Métricas */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -272,8 +312,8 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
           >
             <option value="ALL">Todos los Roles</option>
             <option value="ADMIN">Administrador</option>
-            <option value="MANAGER">Encargado</option>
-            <option value="RECEPTIONIST">Cajero / Técnico</option>
+            <option value="TECHNICIAN">Técnico</option>
+            <option value="RECEPTIONIST">Cajero / Recepción</option>
           </select>
 
           {/* Filtro Sucursal */}
@@ -302,14 +342,14 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
                 <th className="py-3.5 px-6">Usuario / Acceso</th>
                 <th className="py-3.5 px-6">Ubicación Asignada</th>
                 <th className="py-3.5 px-6">Permisos de Sistema</th>
-                <th className="py-3.5 px-6 text-right">Acciones</th>
+                {isAdmin && <th className="py-3.5 px-6 text-right">Acciones</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
               {filteredEmployees.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={isAdmin ? 5 : 4}
                     className="py-12 text-center text-foreground/40 text-sm"
                   >
                     No se encontraron colaboradores que coincidan con la búsqueda.
@@ -347,24 +387,26 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
 
                     <td className="py-4 px-6">{getRoleBadge(emp.role)}</td>
 
-                    <td className="py-4 px-6 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() => openEdit(emp)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/20 rounded-xl transition-colors cursor-pointer"
-                        >
-                          <Settings className="w-3.5 h-3.5" />
-                          <span>Configurar</span>
-                        </button>
-                        <button
-                          onClick={() => handleDelete(emp.id, emp.name)}
-                          title="Eliminar Empleado"
-                          className="p-1.5 text-foreground/40 hover:text-red-500 hover:bg-red-500/10 rounded-xl transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
+                    {isAdmin && (
+                      <td className="py-4 px-6 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            onClick={() => openEdit(emp)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/20 rounded-xl transition-colors cursor-pointer"
+                          >
+                            <Settings className="w-3.5 h-3.5" />
+                            <span>Configurar</span>
+                          </button>
+                          <button
+                            onClick={() => handleDelete(emp.id, emp.name)}
+                            title="Eliminar Empleado"
+                            className="p-1.5 text-foreground/40 hover:text-red-500 hover:bg-red-500/10 rounded-xl transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
@@ -374,7 +416,7 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
       </div>
 
       {/* ==================== MODAL: REGISTRAR EMPLEADO (FIGMA FIG. 8) ==================== */}
-      {isNewOpen && (
+      {isAdmin && isNewOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="bg-card rounded-3xl border border-border shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Cabecera Modal */}
@@ -486,8 +528,8 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
                     defaultValue="RECEPTIONIST"
                     className="w-full px-3.5 py-2.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 text-foreground cursor-pointer"
                   >
-                    <option value="RECEPTIONIST">Cajero / Técnico</option>
-                    <option value="MANAGER">Encargado</option>
+                    <option value="RECEPTIONIST">Cajero / Recepción</option>
+                    <option value="TECHNICIAN">Técnico</option>
                     <option value="ADMIN">Administrador</option>
                   </select>
                 </div>
@@ -539,7 +581,7 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
       )}
 
       {/* ==================== MODAL: EDITAR EMPLEADO (CONFIGURAR) ==================== */}
-      {isEditOpen && selectedEmployee && (
+      {isAdmin && isEditOpen && selectedEmployee && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="bg-card rounded-3xl border border-border shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Cabecera */}
@@ -657,8 +699,8 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
                     defaultValue={selectedEmployee.role}
                     className="w-full px-3.5 py-2.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 text-foreground cursor-pointer"
                   >
-                    <option value="RECEPTIONIST">Cajero / Técnico</option>
-                    <option value="MANAGER">Encargado</option>
+                    <option value="RECEPTIONIST">Cajero / Recepción</option>
+                    <option value="TECHNICIAN">Técnico</option>
                     <option value="ADMIN">Administrador</option>
                   </select>
                 </div>

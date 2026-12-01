@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition, useMemo } from "react";
-import { ShoppingCart, Search, Plus, Minus, Trash2, CheckCircle, AlertCircle, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ShoppingCart, Search, Plus, Minus, Trash2, CheckCircle, AlertCircle, Loader2, MapPin } from "lucide-react";
 import { createSaleAction, type CartItem } from "@/actions/sales";
 
 type InventoryItem = {
@@ -21,13 +22,21 @@ type SaleToday = {
   items: { quantity: number; unitPrice: number; inventoryItem: { name: string } }[];
 };
 
+type Branch = {
+  id: number;
+  name: string;
+};
+
 type Props = {
   inventory: InventoryItem[];
   salesToday: SaleToday[];
   branchId: number;
+  branchName: string;
+  branches: Branch[];
 };
 
-export function POSView({ inventory, salesToday, branchId }: Props) {
+export function POSView({ inventory, salesToday, branchId, branchName, branches }: Props) {
+  const router = useRouter();
   const [cart, setCart] = useState<CartItem[]>([]);
   const [search, setSearch] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -80,6 +89,12 @@ export function POSView({ inventory, salesToday, branchId }: Props) {
     setTimeout(() => setToast(null), 3500);
   }
 
+  function handleBranchChange(newBranchId: string) {
+    setCart([]);
+    setSearch("");
+    router.push(`/ventas?branchId=${newBranchId}`);
+  }
+
   function handleVenta() {
     if (cart.length === 0) return;
     startTransition(async () => {
@@ -110,7 +125,35 @@ export function POSView({ inventory, salesToday, branchId }: Props) {
         </div>
       )}
 
-      <h1 className="text-2xl font-bold mb-6">Caja de Ventas</h1>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+        <div>
+          <h1 className="text-2xl font-bold">Caja de Ventas</h1>
+          <p className="text-xs text-foreground/50 flex items-center gap-1.5 mt-1">
+            <MapPin className="w-3.5 h-3.5 text-primary" />
+            Mostrando productos exclusivos de: <strong className="text-foreground">{branchName}</strong>
+          </p>
+        </div>
+
+        {branches.length > 1 && (
+          <div className="flex items-center gap-2">
+            <label htmlFor="pos-branch" className="text-xs font-semibold text-foreground/60">
+              Sucursal:
+            </label>
+            <select
+              id="pos-branch"
+              value={branchId}
+              onChange={(e) => handleBranchChange(e.target.value)}
+              className="px-3 py-2 bg-card border border-border rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+            >
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
         {/* ── Columna izquierda: catálogo ── */}
@@ -122,7 +165,7 @@ export function POSView({ inventory, salesToday, branchId }: Props) {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar artículo por nombre o SKU..."
+              placeholder={`Buscar artículo en ${branchName} por nombre o SKU...`}
               className="w-full pl-10 pr-4 py-2.5 bg-card border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
             />
           </div>
@@ -131,7 +174,9 @@ export function POSView({ inventory, salesToday, branchId }: Props) {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[55vh] overflow-y-auto pr-1">
             {filtered.length === 0 && (
               <p className="col-span-3 text-center text-foreground/40 text-sm py-10">
-                No se encontraron artículos
+                {inventory.length === 0
+                  ? `No hay productos registrados en ${branchName}`
+                  : "No se encontraron artículos"}
               </p>
             )}
             {filtered.map((item) => {
@@ -254,7 +299,7 @@ export function POSView({ inventory, salesToday, branchId }: Props) {
           {/* Ventas de hoy */}
           <div className="bg-card border border-border rounded-2xl p-4">
             <div className="flex items-center justify-between mb-3">
-              <h2 className="font-semibold text-sm">Ventas de Hoy</h2>
+              <h2 className="font-semibold text-sm">Ventas de Hoy ({branchName})</h2>
               <span className="text-primary font-bold text-sm">${totalHoy.toFixed(2)}</span>
             </div>
             {salesToday.length === 0 ? (
