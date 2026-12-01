@@ -15,7 +15,6 @@ export interface EmployeeData {
   name: string;
   email: string;
   phone?: string | null;
-  address?: string | null;
   role: string;
   branchName?: string;
   branchId?: number | null;
@@ -37,7 +36,6 @@ export async function getUsers(): Promise<EmployeeData[]> {
       name: u.name || "Sin Nombre",
       email: u.email,
       phone: u.phone,
-      address: null,
       role: u.role || "RECEPTIONIST",
       branchName: u.branches?.[0]?.name || "Sin Sucursal",
       branchId: u.branches?.[0]?.id || null,

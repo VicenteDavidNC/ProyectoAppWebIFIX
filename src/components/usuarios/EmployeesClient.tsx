@@ -41,6 +41,7 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
 
   const [isPending, startTransition] = useTransition();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Filtrado reactivo
   const filteredEmployees = employees.filter((emp) => {
@@ -74,14 +75,19 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
       const res = await createUserAction(formData);
       if (res.success) {
         if (res.user) {
-          setEmployees([res.user as EmployeeData, ...employees]);
+          setEmployees([
+            {
+              ...res.user,
+              name: res.user.name || "Sin Nombre",
+            },
+            ...employees,
+          ]);
         } else {
           const newEmp: EmployeeData = {
             id: Date.now(),
             name: formData.get("name") as string,
             email: formData.get("email") as string,
             phone: (formData.get("phone") as string) || null,
-            address: (formData.get("address") as string) || null,
             role: (formData.get("role") as string) || "RECEPTIONIST",
             branchName:
               branches.find((b) => String(b.id) === formData.get("branchId"))?.name ||
@@ -122,7 +128,6 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
                   name: formData.get("name") as string,
                   email: formData.get("email") as string,
                   phone: (formData.get("phone") as string) || null,
-                  address: (formData.get("address") as string) || null,
                   role: (formData.get("role") as string) || emp.role,
                   branchId,
                   branchName,
@@ -140,11 +145,14 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
 
   // Manejador: Eliminar Empleado
   const handleDelete = async (id: number, name: string) => {
+    setDeleteError(null);
     if (confirm(`¿Estás seguro de eliminar a ${name}?`)) {
       startTransition(async () => {
         const res = await deleteUserAction(id);
         if (res.success) {
           setEmployees(employees.filter((e) => e.id !== id));
+        } else {
+          setDeleteError(res.error || "No se pudo eliminar al empleado.");
         }
       });
     }
@@ -164,16 +172,16 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
         </span>
       );
     }
-    if (role === "MANAGER") {
+    if (role === "TECHNICIAN") {
       return (
         <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0]">
-          Encargado
+          Técnico
         </span>
       );
     }
     return (
       <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#fffbeb] text-[#b45309] border border-[#fde68a]">
-        Cajero
+        Cajero / Recepción
       </span>
     );
   };
@@ -272,8 +280,8 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
           >
             <option value="ALL">Todos los Roles</option>
             <option value="ADMIN">Administrador</option>
-            <option value="MANAGER">Encargado</option>
-            <option value="RECEPTIONIST">Cajero / Técnico</option>
+            <option value="TECHNICIAN">Técnico</option>
+            <option value="RECEPTIONIST">Cajero / Recepción</option>
           </select>
 
           {/* Filtro Sucursal */}
@@ -291,6 +299,23 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
           </select>
         </div>
       </div>
+
+      {/* Alerta de error al eliminar */}
+      {deleteError && (
+        <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{deleteError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDeleteError(null)}
+            className="p-1 hover:bg-red-500/10 rounded-lg cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Tabla de Empleados (Figma Fig. 7 y Web Oficial) */}
       <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
@@ -388,7 +413,7 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
                     Registrar Nuevo Empleado
                   </h3>
                   <p className="text-xs text-foreground/50">
-                    Completa los 7 campos para darlo de alta en el sistema
+                    Completa los datos para darlo de alta en el sistema
                   </p>
                 </div>
               </div>
@@ -452,18 +477,6 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
 
               <div>
                 <label className="block text-xs font-bold text-foreground/70 uppercase tracking-wider mb-1">
-                  Dirección del Taller / Negocio (Opcional)
-                </label>
-                <input
-                  name="address"
-                  type="text"
-                  placeholder="Ej. Av. México #1245, Col. Centro"
-                  className="w-full px-3.5 py-2.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 text-foreground"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-foreground/70 uppercase tracking-wider mb-1">
                   Clave de Seguridad (Contraseña) *
                 </label>
                 <input
@@ -486,8 +499,8 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
                     defaultValue="RECEPTIONIST"
                     className="w-full px-3.5 py-2.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 text-foreground cursor-pointer"
                   >
-                    <option value="RECEPTIONIST">Cajero / Técnico</option>
-                    <option value="MANAGER">Encargado</option>
+                    <option value="RECEPTIONIST">Cajero / Recepción</option>
+                    <option value="TECHNICIAN">Técnico</option>
                     <option value="ADMIN">Administrador</option>
                   </select>
                 </div>
@@ -615,18 +628,6 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-foreground/70 uppercase tracking-wider mb-1">
-                  Dirección del Taller / Negocio
-                </label>
-                <input
-                  name="address"
-                  defaultValue={selectedEmployee.address || ""}
-                  type="text"
-                  className="w-full px-3.5 py-2.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 text-foreground"
-                />
-              </div>
-
               {/* Cuadro Especial Naranja de Seguridad (Idéntico a la web oficial) */}
               <div className="bg-amber-500/10 p-4 rounded-2xl border border-amber-500/30">
                 <div className="flex items-center gap-1.5 mb-1 text-amber-600 dark:text-amber-400">
@@ -657,8 +658,8 @@ export function EmployeesClient({ initialEmployees, branches }: Props) {
                     defaultValue={selectedEmployee.role}
                     className="w-full px-3.5 py-2.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 text-foreground cursor-pointer"
                   >
-                    <option value="RECEPTIONIST">Cajero / Técnico</option>
-                    <option value="MANAGER">Encargado</option>
+                    <option value="RECEPTIONIST">Cajero / Recepción</option>
+                    <option value="TECHNICIAN">Técnico</option>
                     <option value="ADMIN">Administrador</option>
                   </select>
                 </div>
