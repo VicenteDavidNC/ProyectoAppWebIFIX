@@ -41,13 +41,17 @@ export function Sidebar() {
   return (
     <aside className="w-64 shrink-0 h-full flex flex-col bg-card border-r border-border">
       {/* Logo */}
-      <div className="px-6 py-5 border-b border-border flex items-center gap-2.5">
-        <div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center text-white font-black text-base shadow-sm">
-          Fix
-        </div>
-        <span className="text-xl font-black tracking-tight text-foreground">
-          iFix
-        </span>
+      <div className="px-5 py-4 border-b border-border flex items-center justify-center">
+        <Link
+          href="/dashboard"
+          className="w-full bg-white px-4 py-2.5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-center hover:opacity-95 transition-opacity"
+        >
+          <img
+            src="/logo.png"
+            alt="iFix Logo"
+            className="h-10 w-auto object-contain"
+          />
+        </Link>
       </div>
 
       {/* Nav */}
