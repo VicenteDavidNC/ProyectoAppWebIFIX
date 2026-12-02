@@ -1,12 +1,5 @@
-import { Sidebar } from "@/components/Sidebar";
+import { ReparacionesShell } from "@/components/ReparacionesShell";
 
 export default function ReparacionesLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex h-screen bg-background overflow-hidden">
-      <Sidebar />
-      <main className="flex-1 overflow-y-auto p-6">
-        {children}
-      </main>
-    </div>
-  );
+  return <ReparacionesShell>{children}</ReparacionesShell>;
 }

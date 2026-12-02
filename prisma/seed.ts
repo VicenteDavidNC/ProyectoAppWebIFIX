@@ -28,7 +28,7 @@ async function main() {
   // 2. Crear Sucursales
   const branchCentro = await prisma.branch.create({
     data: {
-      name: "Sucursal Centro",
+      name: "Sucursal La Lija",
       address: "Av. Juárez 123, Col. Centro",
       phone: "322-222-1111",
     },
@@ -36,7 +36,7 @@ async function main() {
 
   const branchPlaza = await prisma.branch.create({
     data: {
-      name: "Sucursal Plaza Caracol",
+      name: "Sucursal El Progreso",
       address: "Blvd. Francisco Medina Ascencio 2180, Local 14",
       phone: "322-222-2222",
     },

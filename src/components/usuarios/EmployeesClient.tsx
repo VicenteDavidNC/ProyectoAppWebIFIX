@@ -93,7 +93,7 @@ export function EmployeesClient({ initialEmployees, branches, isAdmin }: Props) 
             role: (formData.get("role") as string) || "RECEPTIONIST",
             branchName:
               branches.find((b) => String(b.id) === formData.get("branchId"))?.name ||
-              branches[0]?.name || "Sucursal Centro",
+              branches[0]?.name || "Sucursal La Lija",
             branchId: parseInt(formData.get("branchId") as string) || branches[0]?.id || 1,
           };
           setEmployees([newEmp, ...employees]);
@@ -203,7 +203,7 @@ export function EmployeesClient({ initialEmployees, branches, isAdmin }: Props) 
             Gestión de Personal
           </h1>
           <p className="text-sm text-foreground/60">
-            Control de acceso, colaboradores y asignación de sucursales (CU-08)
+            Control de acceso, colaboradores y asignación de sucursales
           </p>
         </div>
 
@@ -216,7 +216,7 @@ export function EmployeesClient({ initialEmployees, branches, isAdmin }: Props) 
             className="bg-primary hover:bg-primary-hover active:scale-95 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md shadow-primary/20 transition-all flex items-center gap-2 cursor-pointer w-fit"
           >
             <Plus className="w-4 h-4" />
-            <span>+ Nuevo Empleado</span>
+            <span>Nuevo Empleado</span>
           </button>
         ) : (
           <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-semibold w-fit">

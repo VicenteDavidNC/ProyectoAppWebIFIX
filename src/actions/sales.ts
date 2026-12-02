@@ -143,9 +143,113 @@ export async function getSalesToday(branchId: number) {
   return prisma.sale.findMany({
     where: { branchId, createdAt: { gte: start } },
     include: {
-      items: { include: { inventoryItem: { select: { name: true } } } },
+      items: {
+        select: {
+          id: true,
+          inventoryItemId: true,
+          quantity: true,
+          unitPrice: true,
+          subtotal: true,
+          inventoryItem: { select: { name: true } },
+        },
+      },
       user: { select: { name: true } },
     },
     orderBy: { createdAt: "desc" },
   });
+}
+
+/**
+ * Cancelar una venta completa y devolver todo el stock al inventario.
+ */
+export async function cancelSaleAction(saleId: number) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) throw new Error("No autenticado");
+
+  await prisma.$transaction(async (tx) => {
+    const sale = await tx.sale.findUnique({
+      where: { id: saleId },
+      include: { items: true },
+    });
+
+    if (!sale) {
+      throw new Error("La venta no existe o ya fue cancelada.");
+    }
+
+    for (const item of sale.items) {
+      await tx.inventoryItem.update({
+        where: { id: item.inventoryItemId },
+        data: { stock: { increment: item.quantity } },
+      });
+    }
+
+    await tx.sale.delete({ where: { id: saleId } });
+  });
+
+  revalidatePath("/ventas");
+  revalidatePath("/inventario");
+  revalidatePath("/dashboard");
+  revalidatePath("/reportes");
+
+  return { ok: true };
+}
+
+/**
+ * Cancelar un producto específico de una venta ya cobrada,
+ * devolver su stock al inventario y recalcular el total (o eliminar la venta si era el único producto).
+ */
+export async function cancelSaleItemAction(saleItemId: number) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) throw new Error("No autenticado");
+
+  const result = await prisma.$transaction(async (tx) => {
+    const saleItem = await tx.saleItem.findUnique({
+      where: { id: saleItemId },
+      include: {
+        inventoryItem: { select: { name: true } },
+        sale: { include: { items: true } },
+      },
+    });
+
+    if (!saleItem) {
+      throw new Error("El producto de la venta no existe o ya fue cancelado.");
+    }
+
+    await tx.inventoryItem.update({
+      where: { id: saleItem.inventoryItemId },
+      data: { stock: { increment: saleItem.quantity } },
+    });
+
+    const remainingItems = saleItem.sale.items.filter((i) => i.id !== saleItemId);
+
+    if (remainingItems.length === 0) {
+      await tx.sale.delete({ where: { id: saleItem.saleId } });
+      return {
+        saleDeleted: true,
+        itemName: saleItem.inventoryItem.name,
+        quantity: saleItem.quantity,
+      };
+    }
+
+    const newTotal = remainingItems.reduce((sum, i) => sum + i.subtotal, 0);
+
+    await tx.saleItem.delete({ where: { id: saleItemId } });
+    await tx.sale.update({
+      where: { id: saleItem.saleId },
+      data: { total: newTotal },
+    });
+
+    return {
+      saleDeleted: false,
+      itemName: saleItem.inventoryItem.name,
+      quantity: saleItem.quantity,
+    };
+  });
+
+  revalidatePath("/ventas");
+  revalidatePath("/inventario");
+  revalidatePath("/dashboard");
+  revalidatePath("/reportes");
+
+  return { ok: true, ...result };
 }

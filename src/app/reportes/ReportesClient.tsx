@@ -25,6 +25,7 @@ import {
   SalesReportItem,
   SalesReportSummary,
   InventoryReportItem,
+  BranchOption,
   getSalesReport,
   getInventoryReport,
 } from "@/actions/reports";
@@ -43,18 +44,22 @@ interface ReportesClientProps {
       valorTotalInventario: number;
     };
   };
+  branches: BranchOption[];
 }
 
 export default function ReportesClient({
   initialSales,
   initialInventory,
+  branches,
 }: ReportesClientProps) {
   const [activeTab, setActiveTab] = useState<"ventas" | "inventario">("ventas");
 
-  // Filtros de formulario
+  // Filtros de formulario (fechas vacías hasta que el usuario filtre los días)
   const [selectedBranch, setSelectedBranch] = useState("todas");
-  const [startDate, setStartDate] = useState("2026-10-01");
-  const [endDate, setEndDate] = useState("2026-10-15");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [hasFilteredSales, setHasFilteredSales] = useState(false);
+  const [dateError, setDateError] = useState<string | null>(null);
 
   // Estados de datos
   const [salesData, setSalesData] = useState(initialSales);
@@ -66,15 +71,36 @@ export default function ReportesClient({
 
   // Manejador para generar reporte con filtros
   const handleGenerateReport = () => {
+    if (activeTab === "ventas") {
+      if (!startDate || !endDate) {
+        setDateError("Selecciona la Fecha Inicio y la Fecha Fin para generar el reporte de ventas.");
+        return;
+      }
+      if (startDate > endDate) {
+        setDateError("La Fecha Inicio no puede ser mayor que la Fecha Fin.");
+        return;
+      }
+      setDateError(null);
+    }
+
     startTransition(async () => {
       if (activeTab === "ventas") {
         const res = await getSalesReport(selectedBranch, startDate, endDate);
         setSalesData(res);
+        setHasFilteredSales(true);
       } else {
         const res = await getInventoryReport(selectedBranch);
         setInventoryData(res);
       }
     });
+  };
+
+  const handleClearSalesFilter = () => {
+    setStartDate("");
+    setEndDate("");
+    setDateError(null);
+    setHasFilteredSales(false);
+    setSalesData(initialSales);
   };
 
   // Exportar a CSV para Excel (con BOM UTF-8)
@@ -166,8 +192,11 @@ export default function ReportesClient({
               className="w-full px-3 py-2 rounded-xl text-xs bg-background border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
             >
               <option value="todas">Todas las Sucursales</option>
-              <option value="Sucursal La Lija">Sucursal La Lija</option>
-              <option value="Sucursal Centro">Sucursal Centro</option>
+              {branches.map((branch) => (
+                <option key={branch.id} value={String(branch.id)}>
+                  {branch.name}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -180,7 +209,10 @@ export default function ReportesClient({
             <input
               type="date"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                if (dateError) setDateError(null);
+              }}
               className="w-full px-3 py-2 rounded-xl text-xs bg-background border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
             />
           </div>
@@ -194,23 +226,43 @@ export default function ReportesClient({
             <input
               type="date"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                if (dateError) setDateError(null);
+              }}
               className="w-full px-3 py-2 rounded-xl text-xs bg-background border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
             />
           </div>
 
           {/* Botón Generar Reporte */}
-          <div>
+          <div className="flex items-center gap-2">
             <button
               onClick={handleGenerateReport}
               disabled={isPending}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-primary text-white hover:bg-primary-hover active:scale-[0.99] transition-all shadow-sm disabled:opacity-60"
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-primary text-white hover:bg-primary-hover active:scale-[0.99] transition-all shadow-sm disabled:opacity-60"
             >
               <FileText className="w-4 h-4" />
               {isPending ? "Generando..." : "Generar Reporte"}
             </button>
+            {activeTab === "ventas" && (hasFilteredSales || startDate || endDate) && (
+              <button
+                type="button"
+                onClick={handleClearSalesFilter}
+                title="Limpiar fechas"
+                className="px-3 py-2 rounded-xl text-xs font-semibold border border-border text-foreground/70 hover:bg-foreground/5 transition-colors"
+              >
+                Limpiar
+              </button>
+            )}
           </div>
         </div>
+
+        {activeTab === "ventas" && dateError && (
+          <p className="mt-3 text-xs font-medium text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            {dateError}
+          </p>
+        )}
       </div>
 
       {/* Contenido según la Pestaña Activa */}
@@ -332,10 +384,14 @@ export default function ReportesClient({
                         <div className="flex flex-col items-center justify-center gap-2">
                           <FileText className="w-8 h-8 text-foreground/20" />
                           <p className="font-semibold text-xs text-foreground/70">
-                            No hay reportes ni transacciones de ventas generadas en este periodo
+                            {hasFilteredSales
+                              ? `No se encontraron ventas registradas del ${startDate} al ${endDate}`
+                              : "Filtra los días para generar el reporte de ventas"}
                           </p>
                           <p className="text-[11px] text-foreground/40">
-                            Selecciona una sucursal y rango de fechas para consultar o generar un nuevo reporte.
+                            {hasFilteredSales
+                              ? "Prueba con otro rango de fechas o selecciona otra sucursal."
+                              : "Selecciona la Fecha Inicio y Fecha Fin y presiona Generar Reporte."}
                           </p>
                         </div>
                       </td>

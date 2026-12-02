@@ -2,8 +2,8 @@
 
 import { useState, useTransition, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { ShoppingCart, Search, Plus, Minus, Trash2, CheckCircle, AlertCircle, Loader2, MapPin } from "lucide-react";
-import { createSaleAction, type CartItem } from "@/actions/sales";
+import { ShoppingCart, Search, Plus, Minus, Trash2, CheckCircle, AlertCircle, Loader2, MapPin, RotateCcw, X } from "lucide-react";
+import { createSaleAction, cancelSaleAction, cancelSaleItemAction, type CartItem } from "@/actions/sales";
 
 type InventoryItem = {
   id: number;
@@ -14,12 +14,21 @@ type InventoryItem = {
   category: string;
 };
 
+type SaleTodayItem = {
+  id: number;
+  inventoryItemId: number;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+  inventoryItem: { name: string };
+};
+
 type SaleToday = {
   id: number;
   total: number;
   createdAt: Date;
   user: { name: string | null };
-  items: { quantity: number; unitPrice: number; inventoryItem: { name: string } }[];
+  items: SaleTodayItem[];
 };
 
 type Branch = {
@@ -41,6 +50,7 @@ export function POSView({ inventory, salesToday, branchId, branchName, branches 
   const [search, setSearch] = useState("");
   const [isPending, startTransition] = useTransition();
   const [toast, setToast] = useState<{ type: "ok" | "error"; msg: string } | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<{ type: "sale" | "item"; id: number } | null>(null);
 
   const filtered = useMemo(
     () =>
@@ -102,9 +112,41 @@ export function POSView({ inventory, salesToday, branchId, branchName, branches 
         await createSaleAction(cart, branchId);
         setCart([]);
         setSearch("");
+        router.refresh();
         showToast("ok", `Venta registrada — Total: $${total.toFixed(2)}`);
       } catch (e: unknown) {
         showToast("error", e instanceof Error ? e.message : "Error al registrar la venta");
+      }
+    });
+  }
+
+  function handleCancelSale(saleId: number) {
+    startTransition(async () => {
+      try {
+        await cancelSaleAction(saleId);
+        setConfirmTarget(null);
+        router.refresh();
+        showToast("ok", `Venta #${saleId} cancelada y stock restaurado.`);
+      } catch (e: unknown) {
+        showToast("error", e instanceof Error ? e.message : "Error al cancelar la venta");
+      }
+    });
+  }
+
+  function handleCancelSaleItem(itemId: number) {
+    startTransition(async () => {
+      try {
+        const res = await cancelSaleItemAction(itemId);
+        setConfirmTarget(null);
+        router.refresh();
+        showToast(
+          "ok",
+          res.saleDeleted
+            ? `Producto "${res.itemName}" devuelto (+${res.quantity} al stock) y venta eliminada.`
+            : `Producto "${res.itemName}" cancelado (+${res.quantity} al stock).`
+        );
+      } catch (e: unknown) {
+        showToast("error", e instanceof Error ? e.message : "Error al cancelar el producto");
       }
     });
   }
@@ -224,9 +266,18 @@ export function POSView({ inventory, salesToday, branchId, branchName, branches 
               <ShoppingCart className="w-4 h-4 text-primary" />
               <h2 className="font-semibold">Carrito</h2>
               {cart.length > 0 && (
-                <span className="ml-auto text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full font-medium">
-                  {cart.length} artículo{cart.length !== 1 ? "s" : ""}
-                </span>
+                <div className="ml-auto flex items-center gap-2">
+                  <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full font-medium">
+                    {cart.length} artículo{cart.length !== 1 ? "s" : ""}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCart([])}
+                    className="text-xs text-red-400/80 hover:text-red-400 font-medium transition-colors cursor-pointer"
+                  >
+                    Vaciar
+                  </button>
+                </div>
               )}
             </div>
 
@@ -305,25 +356,108 @@ export function POSView({ inventory, salesToday, branchId, branchName, branches 
             {salesToday.length === 0 ? (
               <p className="text-foreground/30 text-xs text-center py-4">Sin ventas hoy</p>
             ) : (
-              <ul className="space-y-2 max-h-48 overflow-y-auto">
-                {salesToday.map((venta) => (
-                  <li key={venta.id} className="text-xs border border-border rounded-lg p-2.5">
-                    <div className="flex justify-between mb-1">
-                      <span className="text-foreground/50">
-                        {new Date(venta.createdAt).toLocaleTimeString("es-MX", {
-                          hour: "2-digit",
-                          minute: "2-digit",
+              <ul className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                {salesToday.map((venta) => {
+                  const isConfirmingSale = confirmTarget?.type === "sale" && confirmTarget.id === venta.id;
+                  return (
+                    <li key={venta.id} className="text-xs border border-border rounded-xl p-2.5 space-y-2 bg-background/40">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-foreground/60 truncate">
+                          <span className="font-mono font-bold text-foreground/80">#{venta.id}</span>
+                          {" · "}
+                          {new Date(venta.createdAt).toLocaleTimeString("es-MX", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                          {" · "}
+                          {venta.user.name}
+                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="font-bold text-primary">${venta.total.toFixed(2)}</span>
+                          {!isConfirmingSale ? (
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() => setConfirmTarget({ type: "sale", id: venta.id })}
+                              title="Cancelar venta completa y devolver stock"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 text-[10px] font-semibold transition-colors cursor-pointer disabled:opacity-40"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              Cancelar venta
+                            </button>
+                          ) : (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={isPending}
+                                onClick={() => handleCancelSale(venta.id)}
+                                className="px-2 py-1 rounded-lg bg-red-500 text-white hover:bg-red-600 text-[10px] font-bold transition-colors cursor-pointer disabled:opacity-40"
+                              >
+                                Confirmar
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isPending}
+                                onClick={() => setConfirmTarget(null)}
+                                className="px-1.5 py-1 rounded-lg border border-border text-foreground/60 hover:text-foreground text-[10px] transition-colors cursor-pointer"
+                              >
+                                No
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Desglose de productos cobrados con opción de cancelar producto individual */}
+                      <ul className="space-y-1 pt-1 border-t border-border/60">
+                        {venta.items.map((item) => {
+                          const isConfirmingItem = confirmTarget?.type === "item" && confirmTarget.id === item.id;
+                          return (
+                            <li key={item.id} className="flex items-center justify-between gap-2 text-[11px] text-foreground/60">
+                              <span className="truncate">
+                                <span className="font-mono font-semibold text-foreground/80">{item.quantity}x</span>{" "}
+                                {item.inventoryItem.name}
+                              </span>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="font-mono">${item.subtotal.toFixed(2)}</span>
+                                {!isConfirmingItem ? (
+                                  <button
+                                    type="button"
+                                    disabled={isPending}
+                                    onClick={() => setConfirmTarget({ type: "item", id: item.id })}
+                                    title="Cancelar este producto y devolver su stock"
+                                    className="p-0.5 rounded text-red-400/70 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer disabled:opacity-40"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                ) : (
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={isPending}
+                                      onClick={() => handleCancelSaleItem(item.id)}
+                                      className="px-1.5 py-0.5 rounded bg-red-500 text-white hover:bg-red-600 text-[10px] font-bold cursor-pointer disabled:opacity-40"
+                                    >
+                                      Quitar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isPending}
+                                      onClick={() => setConfirmTarget(null)}
+                                      className="px-1 py-0.5 rounded border border-border text-foreground/60 text-[10px] cursor-pointer"
+                                    >
+                                      No
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            </li>
+                          );
                         })}
-                        {" · "}
-                        {venta.user.name}
-                      </span>
-                      <span className="font-bold text-primary">${venta.total.toFixed(2)}</span>
-                    </div>
-                    <p className="text-foreground/40 truncate">
-                      {venta.items.map((i) => `${i.quantity}x ${i.inventoryItem.name}`).join(", ")}
-                    </p>
-                  </li>
-                ))}
+                      </ul>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>

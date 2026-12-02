@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { X, User, Phone, Mail, Smartphone, Lock, Zap, Droplet, Cpu, Package, AlertCircle, CheckCircle, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { X, User, Phone, Mail, Smartphone, Lock, Zap, Droplet, Cpu, Package, AlertCircle, CheckCircle, Loader2, Printer } from "lucide-react";
 import { createRepairAction } from "@/actions/repairs";
 
 type Technician = { id: number; name: string | null; role: string };
@@ -13,9 +14,10 @@ type Props = {
 };
 
 export function NewRepairModal({ technicians, branchId, onClose }: Props) {
+  const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [isPending, startTransition] = useTransition();
-  const [result, setResult] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; msg: string; repairId?: number } | null>(null);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -28,9 +30,13 @@ export function NewRepairModal({ technicians, branchId, onClose }: Props) {
       if ("error" in res) {
         setResult({ ok: false, msg: res.error ?? "Error desconocido" });
       } else {
-        setResult({ ok: true, msg: `Reparación creada — Ticket: ${res.ticketNumber}` });
+        setResult({
+          ok: true,
+          msg: `Reparación creada — Ticket: ${res.ticketNumber}`,
+          repairId: res.repairId,
+        });
         formRef.current?.reset();
-        setTimeout(onClose, 1800);
+        router.refresh();
       }
     });
   }
@@ -133,9 +139,23 @@ export function NewRepairModal({ technicians, branchId, onClose }: Props) {
 
           {/* Feedback */}
           {result && (
-            <div className={`flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium ${result.ok ? "bg-emerald-500/15 border border-emerald-500/30 text-emerald-400" : "bg-red-500/15 border border-red-500/30 text-red-400"}`}>
-              {result.ok ? <CheckCircle className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-              {result.msg}
+            <div className={`flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-xl text-sm font-medium ${result.ok ? "bg-emerald-500/15 border border-emerald-500/30 text-emerald-400" : "bg-red-500/15 border border-red-500/30 text-red-400"}`}>
+              <div className="flex items-center gap-2">
+                {result.ok ? <CheckCircle className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+                <span>{result.msg}</span>
+              </div>
+              {result.ok && result.repairId && (
+                <a
+                  href={`/reparaciones/${result.repairId}/print`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={onClose}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500 text-white text-xs font-bold hover:bg-emerald-600 transition-colors"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Imprimir Nota
+                </a>
+              )}
             </div>
           )}
 

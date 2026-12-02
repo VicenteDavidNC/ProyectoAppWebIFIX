@@ -81,7 +81,7 @@ export async function createRepairAction(formData: FormData) {
 
   try {
     const ticketNumber = generateTicket();
-    await prisma.repair.create({
+    const created = await prisma.repair.create({
       data: {
         ticketNumber,
         customerName,
@@ -102,7 +102,7 @@ export async function createRepairAction(formData: FormData) {
     });
     revalidatePath("/reparaciones");
     revalidatePath("/dashboard");
-    return { success: true, ticketNumber };
+    return { success: true, ticketNumber, repairId: created.id };
   } catch (e: unknown) {
     return { error: e instanceof Error ? e.message : "Error al crear la reparación." };
   }
