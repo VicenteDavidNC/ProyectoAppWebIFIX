@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition, useMemo } from "react";
-import { Search, Plus, Wrench, Clock, CheckCircle2, PackageCheck, XCircle, Loader2, Smartphone, Droplet, Lock, PowerOff, LayoutGrid, List } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Search, Plus, Wrench, Clock, CheckCircle2, PackageCheck, XCircle, Loader2, Smartphone, Droplet, Lock, PowerOff, LayoutGrid, List, Printer } from "lucide-react";
 import { NewRepairModal } from "@/components/NewRepairModal";
 import { updateRepairStatusAction } from "@/actions/repairs";
 import { RepairStatus } from "@prisma/client";
@@ -34,20 +35,21 @@ type Props = {
 };
 
 const STATUS_CONFIG: Record<RepairStatus, { label: string; color: string; icon: React.ElementType }> = {
-  PENDING:       { label: "Pendiente",        color: "blue",    icon: Clock },
-  IN_PROGRESS:   { label: "En proceso",       color: "amber",   icon: Wrench },
-  WAITING_PARTS: { label: "Esp. refacciones", color: "purple",  icon: PackageCheck },
-  READY:         { label: "Listo",            color: "emerald", icon: CheckCircle2 },
-  DELIVERED:     { label: "Entregado",        color: "zinc",    icon: PackageCheck },
-  CANCELLED:     { label: "Cancelado",        color: "red",     icon: XCircle },
+  PENDING:       { label: "Pendiente",   color: "blue",    icon: Clock },
+  IN_PROGRESS:   { label: "En proceso",  color: "amber",   icon: Wrench },
+  WAITING_PARTS: { label: "En proceso",  color: "amber",   icon: Wrench },
+  READY:         { label: "Listo",       color: "emerald", icon: CheckCircle2 },
+  DELIVERED:     { label: "Entregado",   color: "zinc",    icon: PackageCheck },
+  CANCELLED:     { label: "Cancelado",   color: "red",     icon: XCircle },
 };
 
-const KANBAN_COLS: RepairStatus[] = ["PENDING", "IN_PROGRESS", "WAITING_PARTS", "READY"];
+const SELECTABLE_STATUSES: RepairStatus[] = ["PENDING", "IN_PROGRESS", "READY", "DELIVERED", "CANCELLED"];
+
+const KANBAN_COLS: RepairStatus[] = ["PENDING", "IN_PROGRESS", "READY"];
 
 const colorClass: Record<string, string> = {
   blue:    "text-blue-400 bg-blue-500/10 border-blue-500/20",
   amber:   "text-amber-400 bg-amber-500/10 border-amber-500/20",
-  purple:  "text-purple-400 bg-purple-500/10 border-purple-500/20",
   emerald: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
   zinc:    "text-zinc-400 bg-zinc-500/10 border-zinc-500/20",
   red:     "text-red-400 bg-red-500/10 border-red-500/20",
@@ -64,16 +66,20 @@ function StatusBadge({ status }: { status: RepairStatus }) {
 }
 
 function StatusChanger({ repairId, current }: { repairId: number; current: RepairStatus }) {
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [val, setVal] = useState<RepairStatus>(current);
+  const [val, setVal] = useState<RepairStatus>(current === "WAITING_PARTS" ? "IN_PROGRESS" : current);
 
   function handleChange(next: RepairStatus) {
     setVal(next);
-    startTransition(async () => { await updateRepairStatusAction(repairId, next); });
+    startTransition(async () => {
+      await updateRepairStatusAction(repairId, next);
+      router.refresh();
+    });
   }
 
   return (
-    <div className="relative">
+    <div className="relative flex-1">
       {isPending && <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 animate-spin text-primary" />}
       <select
         value={val}
@@ -81,7 +87,7 @@ function StatusChanger({ repairId, current }: { repairId: number; current: Repai
         disabled={isPending}
         className="w-full text-xs px-2 py-1.5 pr-6 bg-background border border-border rounded-lg focus:outline-none focus:ring-1 focus:ring-primary/40 appearance-none cursor-pointer"
       >
-        {(Object.keys(STATUS_CONFIG) as RepairStatus[]).map((s) => (
+        {SELECTABLE_STATUSES.map((s) => (
           <option key={s} value={s}>{STATUS_CONFIG[s].label}</option>
         ))}
       </select>
@@ -89,8 +95,7 @@ function StatusChanger({ repairId, current }: { repairId: number; current: Repai
   );
 }
 
-export function RepairsView({ repairs: initialRepairs, technicians, branchId }: Props) {
-  const [repairs] = useState(initialRepairs);
+export function RepairsView({ repairs, technicians, branchId }: Props) {
   const [search, setSearch] = useState("");
   const [view, setView] = useState<"kanban" | "table">("kanban");
   const [showModal, setShowModal] = useState(false);
@@ -135,9 +140,11 @@ export function RepairsView({ repairs: initialRepairs, technicians, branchId }: 
 
       {/* VISTA KANBAN */}
       {view === "kanban" && (
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 overflow-x-auto">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 overflow-x-auto">
           {KANBAN_COLS.map((col) => {
-            const colRepairs = filtered.filter((r) => r.status === col);
+            const colRepairs = filtered.filter((r) =>
+              col === "IN_PROGRESS" ? r.status === "IN_PROGRESS" || r.status === "WAITING_PARTS" : r.status === col
+            );
             const cfg = STATUS_CONFIG[col];
             return (
               <div key={col} className="bg-card border border-border rounded-2xl p-3 flex flex-col min-h-[400px]">
@@ -171,7 +178,18 @@ export function RepairsView({ repairs: initialRepairs, technicians, branchId }: 
                         {r.estimatedCost && (
                           <p className="text-xs text-foreground/50">Est: <span className="font-bold text-foreground">${r.estimatedCost.toFixed(2)}</span></p>
                         )}
-                        <StatusChanger repairId={r.id} current={r.status} />
+                        <div className="flex items-center gap-2">
+                          <StatusChanger repairId={r.id} current={r.status} />
+                          <a
+                            href={`/reparaciones/${r.id}/print`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Imprimir Nota de Servicio"
+                            className="inline-flex items-center justify-center p-1.5 rounded-lg border border-border bg-card hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-colors shrink-0"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </a>
+                        </div>
                       </div>
                     ))
                   )}
@@ -196,12 +214,13 @@ export function RepairsView({ repairs: initialRepairs, technicians, branchId }: 
                   <th className="p-4 text-left">Estado</th>
                   <th className="p-4 text-left">Costo</th>
                   <th className="p-4 text-left">Fecha</th>
+                  <th className="p-4 text-right">Nota</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="p-12 text-center text-foreground/30 text-sm">
+                    <td colSpan={8} className="p-12 text-center text-foreground/30 text-sm">
                       <Wrench className="w-8 h-8 mx-auto mb-2 text-border" />
                       No se encontraron reparaciones
                     </td>
@@ -225,6 +244,17 @@ export function RepairsView({ repairs: initialRepairs, technicians, branchId }: 
                     <td className="p-4"><StatusBadge status={r.status} /></td>
                     <td className="p-4 text-sm">{r.estimatedCost ? `$${r.estimatedCost.toFixed(2)}` : "—"}</td>
                     <td className="p-4 text-xs text-foreground/40">{new Date(r.createdAt).toLocaleDateString("es-MX")}</td>
+                    <td className="p-4 text-right">
+                      <a
+                        href={`/reparaciones/${r.id}/print`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Imprimir Nota de Servicio"
+                        className="inline-flex items-center justify-center bg-white border border-border hover:bg-neutral-100 text-neutral-800 p-2 rounded-lg transition-colors shadow-sm"
+                      >
+                        <Printer className="w-4 h-4" />
+                      </a>
+                    </td>
                   </tr>
                 ))}
               </tbody>

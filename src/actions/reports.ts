@@ -330,7 +330,7 @@ export async function getDashboardData(branchId?: number | string): Promise<{
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const enTallerCount = await (prisma as any).repair.count({
-        where: { ...whereBranch, status: { in: ["PENDING", "IN_PROGRESS", "WAITING_PARTS"] } },
+        where: { ...whereBranch, status: { in: ["PENDING", "IN_PROGRESS"] } },
       });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const terminadosCount = await (prisma as any).repair.count({
