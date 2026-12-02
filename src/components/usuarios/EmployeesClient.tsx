@@ -42,6 +42,7 @@ export function EmployeesClient({ initialEmployees, branches, isAdmin }: Props) 
 
   const [isPending, startTransition] = useTransition();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Filtrado reactivo
   const filteredEmployees = employees.filter((emp) => {
@@ -76,14 +77,19 @@ export function EmployeesClient({ initialEmployees, branches, isAdmin }: Props) 
       const res = await createUserAction(formData);
       if (res.success) {
         if (res.user) {
-          setEmployees([res.user as EmployeeData, ...employees]);
+          setEmployees([
+            {
+              ...res.user,
+              name: res.user.name || "Sin Nombre",
+            },
+            ...employees,
+          ]);
         } else {
           const newEmp: EmployeeData = {
             id: Date.now(),
             name: formData.get("name") as string,
             email: formData.get("email") as string,
             phone: (formData.get("phone") as string) || null,
-            address: (formData.get("address") as string) || null,
             role: (formData.get("role") as string) || "RECEPTIONIST",
             branchName:
               branches.find((b) => String(b.id) === formData.get("branchId"))?.name ||
@@ -127,7 +133,6 @@ export function EmployeesClient({ initialEmployees, branches, isAdmin }: Props) 
                   name: formData.get("name") as string,
                   email: formData.get("email") as string,
                   phone: (formData.get("phone") as string) || null,
-                  address: (formData.get("address") as string) || null,
                   role: normalizedRole,
                   branchId,
                   branchName,
@@ -146,6 +151,7 @@ export function EmployeesClient({ initialEmployees, branches, isAdmin }: Props) 
   // Manejador: Eliminar Empleado (Solo Administrador)
   const handleDelete = async (id: number, name: string) => {
     if (!isAdmin) return;
+    setDeleteError(null);
     if (confirm(`¿Estás seguro de eliminar a ${name}?`)) {
       setErrorMessage(null);
       startTransition(async () => {
@@ -153,7 +159,7 @@ export function EmployeesClient({ initialEmployees, branches, isAdmin }: Props) 
         if (res.success) {
           setEmployees(employees.filter((e) => e.id !== id));
         } else {
-          setErrorMessage(res.error || "No se pudo eliminar el empleado.");
+          setDeleteError(res.error || "No se pudo eliminar al empleado.");
         }
       });
     }
@@ -178,13 +184,6 @@ export function EmployeesClient({ initialEmployees, branches, isAdmin }: Props) 
       return (
         <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0]">
           Técnico
-        </span>
-      );
-    }
-    if (role === "MANAGER") {
-      return (
-        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0]">
-          Encargado
         </span>
       );
     }
@@ -332,6 +331,23 @@ export function EmployeesClient({ initialEmployees, branches, isAdmin }: Props) 
         </div>
       </div>
 
+      {/* Alerta de error al eliminar */}
+      {deleteError && (
+        <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{deleteError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDeleteError(null)}
+            className="p-1 hover:bg-red-500/10 rounded-lg cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Tabla de Empleados (Figma Fig. 7 y Web Oficial) */}
       <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
@@ -430,7 +446,7 @@ export function EmployeesClient({ initialEmployees, branches, isAdmin }: Props) 
                     Registrar Nuevo Empleado
                   </h3>
                   <p className="text-xs text-foreground/50">
-                    Completa los 7 campos para darlo de alta en el sistema
+                    Completa los datos para darlo de alta en el sistema
                   </p>
                 </div>
               </div>
@@ -490,18 +506,6 @@ export function EmployeesClient({ initialEmployees, branches, isAdmin }: Props) 
                     className="w-full px-3.5 py-2.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 text-foreground"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-foreground/70 uppercase tracking-wider mb-1">
-                  Dirección del Taller / Negocio (Opcional)
-                </label>
-                <input
-                  name="address"
-                  type="text"
-                  placeholder="Ej. Av. México #1245, Col. Centro"
-                  className="w-full px-3.5 py-2.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 text-foreground"
-                />
               </div>
 
               <div>
@@ -655,18 +659,6 @@ export function EmployeesClient({ initialEmployees, branches, isAdmin }: Props) 
                     className="w-full px-3.5 py-2.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 text-foreground"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-foreground/70 uppercase tracking-wider mb-1">
-                  Dirección del Taller / Negocio
-                </label>
-                <input
-                  name="address"
-                  defaultValue={selectedEmployee.address || ""}
-                  type="text"
-                  className="w-full px-3.5 py-2.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 text-foreground"
-                />
               </div>
 
               {/* Cuadro Especial Naranja de Seguridad (Idéntico a la web oficial) */}
